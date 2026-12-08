@@ -1,0 +1,31 @@
+# Virtual environments
+.venv/
+venv/
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Testing cache
+.pytest_cache/
+
+# IDE settings
+.vscode/
+
+# Generated files
+logs/
+uploads/
+reports/
+
+# Private emails
+*.eml
+*.msg
+
+# Operating system files
+.DS_Store
+Thumbs.db
