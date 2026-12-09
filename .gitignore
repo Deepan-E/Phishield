@@ -1,36 +1,35 @@
 # Virtual environments
 .venv/
 venv/
-
 # Python cache
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
-
-# Credentials and secrets
+# Credentials
 .env
 .env.*
 !.env.example
-
+client_secret*.json
+credentials.json
+token.json
+gmail_client.json
+gmail_token.json
+gmail_token.tmp
 # Testing cache
 .pytest_cache/
 .coverage
 htmlcov/
-
 # IDE settings
 .vscode/
 .idea/
-
 # Generated files
 logs/
 uploads/
 reports/
-
 # Private email files
 *.eml
 *.msg
-
-# Operating system files
+# OS files
 .DS_Store
 Thumbs.db

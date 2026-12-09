@@ -3,6 +3,7 @@ from flask_wtf.csrf import CSRFProtect, CSRFError
 from mysql.connector import Error
 
 from config import SECRET_KEY
+from services import gmail_service
 from services.risk_engine import analyze_email
 from services.correlation_indicators import normalize_domain
 from services.campaign_service import list_campaigns, get_campaign_members
@@ -87,6 +88,34 @@ def analyze():
     if request.is_json:
         return jsonify(result), 201
     return redirect(url_for('investigation_detail', investigation_id=investigation_id), code=303)
+
+
+@app.route('/mailbox')
+def mailbox():
+    return render_template('mailbox.html', connected=gmail_service.connected())
+
+
+@app.route('/mailbox/scan', methods=['POST'])
+def mailbox_scan():
+    try:
+        stats = gmail_service.scan_inbox()
+    except gmail_service.MailboxError as exc:
+        return render_template('mailbox.html', connected=gmail_service.connected(), error=str(exc)), 400
+    except Error:
+        return database_error()
+    flash('Scan complete: {imported} imported, {duplicates} already imported, '
+          '{skipped} skipped, {high} high risk.'.format(**stats))
+    return redirect(url_for('mailbox'), code=303)
+
+
+@app.route('/mailbox/disconnect', methods=['POST'])
+def mailbox_disconnect():
+    try:
+        gmail_service.disconnect()
+    except OSError:
+        return error_response('Unable to remove local authorization.', 500)
+    flash('Local authorization removed. Revoke PHISHIELD in your Google Account to end access completely.')
+    return redirect(url_for('mailbox'), code=303)
 
 
 @app.route('/campaigns')

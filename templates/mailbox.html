@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Mailbox Monitoring | PHISHIELD{% endblock %}
+{% block content %}
+<section class="intro">
+    <p class="eyebrow">MAILBOX SECURITY</p>
+    <h1>Mailbox monitoring</h1>
+    <p>Read-only Gmail access and local phishing analysis.</p>
+</section>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel">
+    <h2>Gmail connection</h2>
+    {% if connected %}
+    <p class="low">Authorization saved locally</p>
+    <p>Scan up to 10 recent inbox messages. Previously imported messages are skipped.</p>
+    <form action="{{ url_for('mailbox_scan') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="primary" type="submit">Scan inbox</button>
+    </form>
+    <form action="{{ url_for('mailbox_disconnect') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="secondary" type="submit">Disconnect locally</button>
+    </form>
+    <p class="hint">To revoke access completely, remove PHISHIELD from your Google Account's third-party connections.</p>
+    {% else %}
+    <p>Gmail not connected.</p>
+    <p>Stop Flask, run <code>python gmail_setup.py</code> in your project terminal, authorize in Google, then restart PHISHIELD.</p>
+    {% endif %}
+    <div class="notice">Manual scan only. Messages larger than 32 KB are skipped. VirusTotal is disabled. Original email content is not saved in full. Only scan a mailbox you are authorized to access.</div>
+    <a class="secondary" href="{{ url_for('history') }}">View investigations</a>
+</section>
+{% endblock %}

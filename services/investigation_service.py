@@ -30,6 +30,9 @@ def save_investigation(result):
                     (investigation_id, indicator_type, indicator_value)
                     VALUES (%s, %s, %s)
                 ''', [(investigation_id, kind, value) for kind, value in profile['indicators']])
+        if result.get('gmail_key'):
+            cursor.execute('INSERT INTO gmail_imports (message_key, investigation_id) VALUES (%s, %s)',
+                           (result['gmail_key'], investigation_id))
     return investigation_id
 
 
