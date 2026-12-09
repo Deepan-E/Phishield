@@ -2,36 +2,11 @@
 
 PHISHIELD is a modular monolith. All application routes and local services run inside one Flask application. MySQL is a separate local database server, and the browser is the user interface. Manual opt-in reputation checks contact VirusTotal; authorized mailbox synchronization contacts Gmail. Mailbox imports never invoke VirusTotal.
 
-```mermaid
-flowchart TD
-    U[User / browser] --> W[Flask: input limits and CSRF]
-    G[Gmail API: OAuth read-only] --> M[Monitor: initial scan or incremental history]
-    M --> P
-    M --> A1[Local visual alerts]
-    W --> P[Email parser: text or EML]
-    P --> S[Sender analyzer]
-    P --> L[URL analyzer]
-    P --> C[Content analyzer]
-    P --> H[Header analyzer]
-    P --> O{Online mode requested?}
-    O -->|Yes| V[Existing VirusTotal report for one eligible hostname]
-    O -->|No| R[Risk engine]
-    V --> R
-    S --> R
-    L --> R
-    C --> R
-    H --> R
-    R --> I[Investigation service]
-    I --> DB[(MySQL Connector/Python and MySQL)]
-    DB --> D[Dashboard]
-    DB --> A[History and review]
-    DB --> F[PDF report]
-    DB --> X[Campaign correlation]
-```
+![PHISHIELD v3 architecture](architecture_v3.svg)
 
 ## Entity relationship diagram
 
-![Complete v2 ER diagram](er_diagram_v2.svg)
+![Complete ER diagram (unchanged in v3)](er_diagram_v2.svg)
 
 ```mermaid
 erDiagram
@@ -84,11 +59,21 @@ Content phrase weights are defined in `analyzers/content.py`. Repeated instances
 | POST | `/investigations/<id>/review` | Update status and notes |
 | GET | `/investigations/<id>/report` | Download PDF |
 
-Additional routes: `GET /campaigns`, `GET /campaigns/members`, `GET /mailbox`, `POST /mailbox/scan`, `POST /mailbox/disconnect`, and `POST /mailbox/action/<action>`. POST actions are CSRF protected.
+Additional routes: `GET/POST /assurance`, `GET /campaigns/graph`, `GET/POST /evaluation`, `GET /campaigns`, `GET /campaigns/members`, `GET /mailbox`, `POST /mailbox/scan`, `POST /mailbox/disconnect`, and `POST /mailbox/action/<action>`. POST actions are CSRF protected.
 
 ## Mailbox and correlation workflow
 
 Gmail OAuth uses the desktop loopback flow. The monitor starts only on user request and checks once immediately, then every 60 seconds after completion. A local account-specific history checkpoint advances after successful processing. Account-scoped message keys, investigations, findings and correlation profiles/indicators are saved in a transaction. The initial scan considers ten inbox messages; later scans use paginated history. Campaigns dynamically match distinct fingerprints sharing origin and link hosts with risk at least 30 and investigations within 30 days. See [monitoring](mailbox_monitoring.md) and [correlation](campaign_correlation.md).
+
+## V3 analysis and assurance
+
+- Static attachment and QR analysis precedes URL scoring; attachment fingerprints and evidence coverage are saved in existing findings. No new tables.
+- The investigation UI shows weighted findings first, with full technical evidence expandable. Reports retain full findings.
+- Assurance independently compares a bounded Inbox sample with saved import keys; recovery uses the existing importer without modifying history checkpoints.
+- Graph correlation reads saved fingerprints, domain indicators and attachment hash metadata. It builds an inverted index and undirected adjacency list, then uses BFS to extract candidate campaigns. No graph database or persisted campaign IDs.
+- The evaluation service uses the offline rule engine with preassigned labels and a threshold of 30. No investigation writes or external API calls are made by the benchmark.
+
+See [static analysis and assurance](security_assurance.md) and [graph intelligence and evaluation](advanced_intelligence.md) for exact boundaries.
 
 ## Deployment boundary
 

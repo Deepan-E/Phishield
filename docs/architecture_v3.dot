@@ -1,0 +1,26 @@
+digraph architecture {
+ graph [rankdir=TB,bgcolor="#101216",pad="0.28",nodesep="0.28",ranksep="0.47",fontname="DejaVu Sans",label="PHISHIELD  /  v3.0 System Architecture",labelloc=t,fontsize=22,fontcolor="white",splines=polyline];
+ node [shape=box,style="rounded,filled",fillcolor="#1c222c",color="#586577",fontcolor="#f1f5f9",fontname="DejaVu Sans",fontsize=11,margin="0.17,0.12"];
+ edge [color="#8392a5",arrowsize=.7,fontname="DejaVu Sans",fontsize=9,fontcolor="#d4d9e0"];
+ browser [label="Browser / Flask UI\nManual analysis • Review • Dashboard",color="#39bdf8"];
+ gmail [label="Gmail API\nOAuth 2.0 read-only",color="#39bdf8"];
+ sample [label="Synthetic benchmark\n28 labeled cases",color="#c5a1ff"];
+ monitor [label="Mailbox monitor\nHistory checkpoints • Deduplication"];
+ assurance [label="Monitoring assurance\nBounded inbox reconciliation",color="#f5b53d"];
+ parser [label="Email parser\nText / MIME / EML"];
+ vt [label="Optional VirusTotal\nManual domain lookup only",color="#39bdf8"];
+ checks [label="Local detection rules\nSender • Links • Content • Headers\nStatic attachments • Embedded QR",color="#f5b53d"];
+ engine [label="Risk engine\nWeighted score + evidence coverage",color="#f5b53d"];
+ evaluation [label="Evaluation service\nConfusion matrix • Five metrics\nNo database writes",color="#c5a1ff"];
+ save [label="Investigation service\nParameterized SQL • Atomic storage"];
+ db [shape=cylinder,label="Local MySQL\n5 tables",color="#40d897"];
+ "graph" [label="Campaign intelligence\nInverted index • BFS graph",color="#40d897"];
+ report [label="History • Dashboard • PDF\nSaved evidence and incident review",color="#40d897"];
+ alerts [label="Local high-risk alerts",color="#ff6565"];
+ {rank=same; browser; gmail; sample;}
+ {rank=same; monitor; assurance;}
+ {rank=same; checks; vt;}
+ {rank=same; evaluation; save; alerts;}
+ {rank=same; "graph"; report;}
+ browser->parser [label="manual input"]; gmail->monitor; gmail->assurance; assurance->monitor [label="retry missing",constraint=false]; monitor->parser; sample->parser [label="offline test"]; parser->checks; parser->vt [label="manual opt-in"]; checks->engine; vt->engine; engine->evaluation [label="benchmark only"]; engine->save [label="live/manual"]; save->db; save->alerts [label="mailbox scans"]; db->assurance [label="import records",constraint=false]; db->"graph"; db->report;
+}

@@ -35,6 +35,20 @@ Record actual results from the local project. Existing successful manual checks 
 
 The [redacted monitoring screenshot](screenshots/automatic_monitoring.png) documents the successful live monitoring result. It does not establish real-world detection accuracy. Record the actual final pytest total from the local run.
 
+## V3 release evidence
+
+| Check | Expected | Actual status |
+|---|---|---|
+| Evidence coverage / static analysis | Risk and coverage separate; only positive findings shown initially | Verify local result |
+| Full evidence toggle | Zero-weight findings available on expansion | Verify local result |
+| Attachment / QR fixture | Misleading extension, SHA-256 and reserved-IP QR findings | Verify local result |
+| Monitoring assurance | Observed sample compared with stored imports; bounded retry | Verify local result |
+| Campaign graph | Connected candidate nodes and direct evidence; clickable investigations | Verify local result |
+| Evaluation | 28 labeled cases; outcomes sum to 28 | Verify local result |
+| Evaluation labels | Threat Detected, Threat Missed, False Alarm, Correctly Cleared | Verify local result |
+
+Expected full suite: 94 tests if the previous 83 and the 11 new tests are all present. Actual test count must come from the local pytest run. Do not report a pass count or performance percentage that has not been observed.
+
 ## Security regression coverage
 
 - SQL user input is passed through placeholders, not embedded into statements.
@@ -49,4 +63,4 @@ The [redacted monitoring screenshot](screenshots/automatic_monitoring.png) docum
 
 ## Evaluation limitations
 
-The tests validate known cases, not real-world phishing detection accuracy. A meaningful accuracy study needs a separate labeled dataset, independent ground truth and metrics such as precision, recall and false positive rate. Do not claim these metrics without conducting such a study. Live provider verdicts vary over time; a zero verdict count is not a safety guarantee.
+The tests validate known cases, not real-world phishing detection accuracy. The bundled 28-case synthetic evaluation calculates accuracy, precision, recall, F1 and false-positive rate at a fixed threshold of 30. These describe only that benchmark. A real-world accuracy study needs a separate representative dataset with independent ground truth. Live provider verdicts vary over time; a zero verdict count is not a safety guarantee.

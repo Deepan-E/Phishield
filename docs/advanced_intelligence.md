@@ -9,3 +9,16 @@ An inverted index maps indicators to node IDs. Pairwise matches form an undirect
 ## Detection evaluation
 
 Detection evaluation → Run evaluation executes the current offline rule engine against the 28 fixed synthetic cases in `evaluation/synthetic_cases.csv` (14 phishing, 14 legitimate). Labels represent the fictional scenario's intent, not the engine output. The fixed threshold is 30: Medium/High means flagged for review. Accuracy = (TP+TN)/N; precision = TP/(TP+FP); recall = TP/(TP+FN); F1 = 2TP/(2TP+FP+FN); false-positive rate = FP/(FP+TN). Undefined metrics show N/A. No database writes, mailbox access or reputation requests are made. The cases include deliberately ambiguous benign and malicious text, static file markers and a reserved-IP QR fixture. The benchmark is author-created, small, balanced and not an independent real-world validation set. Do not claim these metrics as operational accuracy. Keep a separately collected, independently labeled holdout set for future evaluation; never tune rules on the holdout. The evaluator accepts a local CSV with the same columns through Python, e.g. `python -c "from services.evaluation_service import read_cases,evaluate; print(evaluate(read_cases('local_cases.csv'))['metrics'])"`. Use only authorized, sanitized datasets and do not commit them. The web UI uses the bundled synthetic file only.
+
+
+## Evaluation interface terminology
+
+| Display label | Standard metric |
+|---|---|
+| Overall Accuracy | Accuracy |
+| Alert Accuracy | Precision |
+| Threat Detection Rate | Recall |
+| Detection Balance | F1-score |
+| False Alarm Rate | False-positive rate |
+
+Threat Detected = TP; Threat Missed = FN; False Alarm = FP; Correctly Cleared = TN. Correctly Cleared describes a legitimate-labeled benchmark case not flagged for review, not a safety guarantee.

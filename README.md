@@ -1,6 +1,6 @@
 # PHISHIELD
 
-**v3.0 in development — Email Threat Intelligence & Security Assurance Platform**
+**v3.0 — Email Threat Intelligence & Security Assurance Platform**
 
 PHISHIELD is a local, offline-first email investigation platform that identifies suspicious email characteristics using explainable rules. An optional VirusTotal domain reputation lookup enriches manual investigations. Authorized Gmail inbox monitoring analyzes new messages locally and surfaces high-risk alerts. It is an educational cybersecurity project, not a production email gateway or a guarantee that an email is safe.
 
@@ -39,31 +39,21 @@ PHISHIELD is a local, offline-first email investigation platform that identifies
 
 ![Automatic mailbox monitoring](docs/screenshots/automatic_monitoring.png)
 
+## V3 interface evidence
+
+See the local `docs/screenshots/` directory for captured investigation, assurance, campaign graph and evaluation screenshots. See [test documentation](docs/testing.md) for verification status.
+
 ## Database ER diagram
 
-![PHISHIELD v2 ER diagram](docs/er_diagram_v2.svg)
+The five-table schema is unchanged from v2.0.
+
+![PHISHIELD database ER diagram (v2/v3)](docs/er_diagram_v2.svg)
 
 ## Architecture and technology
 
 A modular monolith using Python, Flask, Jinja2, HTML/CSS, local SVG charts, MySQL Community Edition, MySQL Connector/Python, python-dotenv, Flask-WTF, ReportLab, google-auth-oauthlib, requests, Pillow, OpenCV (headless), NumPy and pytest. No ORM, machine learning, paid service or cloud infrastructure is required for the local demonstration.
 
-```mermaid
-flowchart TD
-    A[Browser: email text or EML] --> B[Flask routes and validation]
-    M[Gmail API: read-only OAuth] --> N[Mailbox monitor and incremental sync]
-    N --> C
-    B --> C[Email parser]
-    C --> D[Sender, URL, content and header analyzers]
-    C --> E[Optional VirusTotal domain lookup]
-    D --> F[Risk scoring engine]
-    E --> F
-    F --> G[Investigation service]
-    G --> H[(MySQL via Connector/Python)]
-    H --> I[History and incident review]
-    H --> J[Dashboard and PDF reports]
-    H --> K[Campaign correlation]
-    N --> T[Local threat alerts]
-```
+![PHISHIELD v3 architecture](docs/architecture_v3.svg)
 
 See [architecture and database design](docs/architecture.md) for details.
 
@@ -134,7 +124,7 @@ Enable the Gmail API in your own Google Cloud project, configure the OAuth audie
 | 30–69 | Medium |
 | 70–100 | High |
 
-The score is the sum of rule weights capped at 100. Zero-weight observations explain check coverage. The score is a heuristic, not a calibrated probability. See [architecture](docs/architecture.md) for details.
+The score is the sum of rule weights capped at 100. Positive-weight findings are shown first; View all findings reveals complete technical evidence, including zero-weight observations. Evidence coverage is a separate measure of completed applicable check groups, not a probability of safety. The score is a heuristic, not a calibrated probability. See [architecture](docs/architecture.md) for details.
 
 ## Security and privacy
 
@@ -157,9 +147,9 @@ The automated tests use synthetic emails and mocked database/provider operations
 
 ## Limitations
 
-The brand list is small, the rule weights are not calibrated on a labeled dataset, and legitimate emails can trigger warnings. Authentication headers are reported observations, not independently verified cryptographic results. Only selected message body parts and one eligible hostname are checked; attachments, redirect chains, destination pages and all possible phishing techniques are not analyzed. VirusTotal availability and quota are external dependencies. The optional free public API is not intended for commercial use. No production security or detection-accuracy claim is made.
+The brand list is small, the rule weights are not calibrated on a labeled dataset, and legitimate emails can trigger warnings. Authentication headers are reported observations, not independently verified cryptographic results. Static attachment and embedded-raster QR inspection are bounded; files are never executed. Archives, PDFs, remote images, redirect chains and destination pages are not inspected. One eligible hostname may be checked by VirusTotal in manual opt-in mode. VirusTotal availability and quota are external dependencies. The optional free public API is not intended for commercial use. No production security or detection-accuracy claim is made.
 
-Monitoring requires the local Python process, MySQL and internet access. Initial scan is limited to 10 inbox messages; subsequent scans use Gmail history. Messages above 2 MiB and messages outside Inbox are skipped. Expired checkpoints require an explicit limited reset. Campaign matches are candidates, not confirmed attacks; older v1 investigations lack indicators. No automatic deletion, blocking, external alerts or mailbox-specific access separation is implemented.
+Monitoring requires the local Python process, MySQL and internet access. Initial scan is limited to 10 inbox messages; subsequent scans use Gmail history. Messages above 2 MiB and messages outside Inbox are skipped. Expired checkpoints require an explicit limited reset. Assurance checks sample up to 50 current Inbox messages from the last seven days and retry up to 10 eligible missing imports. Graph correlation considers up to 200 qualifying records from the last 30 days; up to 12 nodes are displayed per graph. Campaign matches are candidates, not confirmed attacks; older v1 investigations lack indicators. The 28 author-created synthetic evaluation cases do not establish real-world accuracy. No automatic deletion, blocking, external alerts or mailbox-specific access separation is implemented.
 
 ## Project structure
 
@@ -171,8 +161,9 @@ PHISHIELD/
   schema.sql             # Base database schema
   migrations/            # Campaign and Gmail schema extensions
   gmail_setup.py         # Optional terminal OAuth setup
-  analyzers/             # Sender, URL, content and header rules
-  services/              # Parser, scoring, storage, analytics, PDF and reputation
+  analyzers/             # Sender, URL, content, headers, attachment and QR rules
+  services/              # Analysis, storage, monitoring, assurance, graph, evaluation and reports
+  evaluation/            # Labeled synthetic benchmark
   templates/             # Jinja2 pages
   static/                # Local styles and logo
   tests/                 # Automated tests
