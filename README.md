@@ -1,0 +1,151 @@
+# PHISHIELD
+
+**Hybrid Email Phishing Analysis and Investigation System**
+
+PHISHIELD is a local, offline-first email investigation platform that identifies suspicious email characteristics using explainable rules. An optional VirusTotal domain reputation lookup enriches the results. It is an educational cybersecurity project, not a production email gateway or a guarantee that an email is safe.
+
+## Features
+
+- Paste raw email text or upload an `.eml` file (up to 32 KB; pasted text up to 16,000 characters).
+- Parse sender, subject, body, links and available authentication headers.
+- Detect Reply-To mismatches, lookalike sender domains, deceptive HTML links, URL shorteners, IP-based URLs and social-engineering language.
+- Display reported SPF, DKIM and DMARC results and distinguish unavailable information from a failure.
+- Calculate a weighted risk score from 0 to 100 with supporting evidence.
+- Optionally retrieve one eligible link hostname's existing VirusTotal report; fail gracefully without a key, network or available report.
+- Search and filter stored investigations; record review status and notes.
+- View database-driven analytics and export individual PDF reports.
+
+## Interface
+
+![Email analysis](docs/screenshots/homepage.png)
+
+![Advanced detection](docs/screenshots/advanced_detection.png)
+
+![Investigation history](docs/screenshots/investigation_history.png)
+
+![Security dashboard](docs/screenshots/dashboard.png)
+
+## Architecture and technology
+
+A modular monolith using Python, Flask, Jinja2, HTML/CSS, local SVG charts, MySQL Community Edition, MySQL Connector/Python, python-dotenv, Flask-WTF, ReportLab and pytest. No ORM, machine learning, paid service or cloud infrastructure is required for the local demonstration.
+
+```mermaid
+flowchart TD
+    A[Browser: email text or EML] --> B[Flask routes and validation]
+    B --> C[Email parser]
+    C --> D[Sender, URL, content and header analyzers]
+    C --> E[Optional VirusTotal domain lookup]
+    D --> F[Risk scoring engine]
+    E --> F
+    F --> G[Investigation service]
+    G --> H[(MySQL via Connector/Python)]
+    H --> I[History and incident review]
+    H --> J[Dashboard and PDF reports]
+```
+
+See [architecture and database design](docs/architecture.md) for details.
+
+## Local setup (Windows / PowerShell)
+
+Prerequisites: Python, Git, MySQL Server 8.0+ (Community Edition) and a local administrative MySQL connection. MySQL Workbench is optional but useful for setup. The project was developed on Windows; the dependencies are recorded in `requirements.txt`.
+
+1. Clone this repository and open the PHISHIELD root folder in your editor.
+2. Create and activate a virtual environment, then install the dependencies:
+
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install -r requirements.txt
+   ```
+
+3. Generate a new **application database password** (different from your original MySQL installation/admin password):
+
+   ```powershell
+   python -c "import secrets; print(secrets.token_hex(16))"
+   ```
+
+4. Open an administrative MySQL connection using your original MySQL password. Execute the complete `schema.sql` file to create the database and tables. Then execute the following statements, replacing BOTH occurrences of `YOUR_NEW_APP_PASSWORD` with the generated password from step 3. Use a fresh local installation/account; if these accounts already exist, reuse or deliberately update their credentials rather than recreating them.
+
+   ```sql
+   CREATE USER 'phishield_app'@'localhost' IDENTIFIED BY 'YOUR_NEW_APP_PASSWORD';
+   CREATE USER 'phishield_app'@'127.0.0.1' IDENTIFIED BY 'YOUR_NEW_APP_PASSWORD';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON phishield.* TO 'phishield_app'@'localhost';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON phishield.* TO 'phishield_app'@'127.0.0.1';
+   ```
+
+5. Copy `.env.example` to `.env` (never commit `.env`). Set `DB_PASSWORD` to the generated application password from step 3 and verify host/port. Generate a separate Flask secret directly into `.env`:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   Open `.env` and enter the application password in `DB_PASSWORD`. Then run:
+
+   ```powershell
+   python -c "import secrets; from dotenv import set_key; set_key('.env', 'SECRET_KEY', secrets.token_hex(32)); print('Flask secret configured')"
+   ```
+
+   Leave `VT_API_KEY` empty for offline use. Optionally obtain an authorized VirusTotal Public API key for eligible non-commercial use and save it without printing it:
+
+   ```powershell
+   python -c "from getpass import getpass; from dotenv import set_key; set_key('.env', 'VT_API_KEY', getpass('VirusTotal API key: '))"
+   ```
+
+6. Test the database connection and launch the local application:
+
+   ```powershell
+   python db.py
+   python app.py
+   ```
+
+7. Open http://127.0.0.1:5000 in a browser. Use only synthetic or authorized email content.
+
+## Risk scoring
+
+| Score | Level |
+|---|---|
+| 0–29 | Low |
+| 30–69 | Medium |
+| 70–100 | High |
+
+The score is the sum of rule weights capped at 100. Zero-weight observations explain check coverage. The score is a heuristic, not a calibrated probability. See [architecture](docs/architecture.md) for details.
+
+## Security and privacy
+
+- Parameterized SQL, restricted database account, transactions and rollback.
+- Environment-file credential management and Git ignore rules.
+- Server-side input limits, CSRF protection, Jinja escaping and browser security headers.
+- No automatic navigation to email links or execution of attachments.
+- The complete original email is not persisted; sender, subject, findings and review notes can still contain sensitive information.
+- Online mode is opt-in and shares only one eligible link hostname (not the entire email or URL path) with VirusTotal. Hostnames can themselves be sensitive. Enable only with authorization.
+- Localhost-only development server; no multi-user authentication or production deployment hardening.
+
+## Testing
+
+```powershell
+python -m pytest -q
+```
+
+The automated tests use synthetic emails and mocked database/provider operations where applicable. See [test and evaluation plan](docs/testing.md) for live integration and release checks. Results should be recorded from the actual local run; they are not implied by the presence of tests.
+
+## Limitations
+
+The brand list is small, the rule weights are not calibrated on a labeled dataset, and legitimate emails can trigger warnings. Authentication headers are reported observations, not independently verified cryptographic results. Only selected message body parts and one eligible hostname are checked; attachments, redirect chains, destination pages and all possible phishing techniques are not analyzed. VirusTotal availability and quota are external dependencies. The optional free public API is not intended for commercial use. No production security or detection-accuracy claim is made.
+
+## Project structure
+
+```text
+PHISHIELD/
+  app.py                 # Flask routes
+  config.py              # Local configuration
+  db.py                  # Reusable SQL connection/transactions
+  schema.sql             # Database schema
+  analyzers/             # Sender, URL, content and header rules
+  services/              # Parser, scoring, storage, analytics, PDF and reputation
+  templates/             # Jinja2 pages
+  static/                # Local styles and logo
+  tests/                 # Automated tests
+  docs/                  # Architecture, testing and screenshots
+  .env.example           # Configuration template (no credentials)
+  requirements.txt       # Dependencies
+```
