@@ -18,7 +18,7 @@
         <div class="sidebar-foot"><span class="status-dot"></span> Local workspace<br><small>Rule-based email security</small></div>
     </aside>
     <div class="workspace">
-        <header class="topbar"><span>Email security / Investigation workspace</span><span class="mode">Offline analysis</span></header>
+        <header class="topbar"><span>Email security / Investigation workspace</span><span class="mode">Offline-first analysis</span></header>
         <main class="container">
             {% for message in get_flashed_messages() %}<div class="success" role="status">{{ message }}</div>{% endfor %}
             {% block content %}{% endblock %}

@@ -13,12 +13,12 @@
         <div class="details">
             <div><span>Sender</span><strong>{{ record.sender or 'Unavailable' }}</strong></div>
             <div><span>Subject</span><strong>{{ record.subject or 'Unavailable' }}</strong></div>
-            <div><span>Detected findings</span><strong>{{ record.findings|length }}</strong></div>
+            <div><span>Recorded indicators and checks</span><strong>{{ record.findings|length }}</strong></div>
             <div><span>Storage</span><strong>Saved to MySQL</strong></div>
         </div>
-        <h3>Supporting evidence</h3>
+        <h3>Supporting evidence and check coverage</h3>
         {% for finding in record.findings %}
-        <article class="finding"><div><span class="category">{{ finding.category }}</span><p>{{ finding.reason }}</p></div><strong class="weight">+{{ finding.weight }}</strong></article>
+        <article class="finding"><div><span class="category">{{ finding.category }}</span><p>{{ finding.reason }}</p></div>{% if finding.weight %}<strong class="weight">+{{ finding.weight }}</strong>{% else %}<span class="status">Info · 0</span>{% endif %}</article>
         {% else %}<p class="hint">No suspicious indicators matched the rules at the time of analysis.</p>{% endfor %}
         <div class="notice">Rule-based assessment only. A low score does not guarantee safety. Missing authentication information does not prove successful authentication.</div>
     </section>

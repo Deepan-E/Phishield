@@ -6,6 +6,8 @@ ENV_FILE = Path(__file__).resolve().parent / ".env"
 
 env = dotenv_values(ENV_FILE, interpolate=False)
 
+SECRET_KEY = env.get("SECRET_KEY")
+
 
 DB_CONFIG = {
     "host": env.get("DB_HOST", "127.0.0.1"),

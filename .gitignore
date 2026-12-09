@@ -2,27 +2,32 @@
 .venv/
 venv/
 
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
 # Credentials and secrets
 .env
 .env.*
 !.env.example
 
-# Python cache
-__pycache__/
-*.pyc
-
 # Testing cache
 .pytest_cache/
+.coverage
+htmlcov/
 
 # IDE settings
 .vscode/
+.idea/
 
 # Generated files
 logs/
 uploads/
 reports/
 
-# Private emails
+# Private email files
 *.eml
 *.msg
 

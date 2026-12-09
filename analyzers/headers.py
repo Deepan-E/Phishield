@@ -3,22 +3,15 @@ import re
 
 def analyze_headers(email):
     findings = []
-
-    headers = {
-        key.lower(): str(value).lower()
-        for key, value in email["headers"].items()
-    }
-
-    auth = headers.get("authentication-results", "")
-
-    for method in ["spf", "dkim", "dmarc"]:
-        pattern = rf"\b{method}\s*=\s*fail\b"
-
-        if re.search(pattern, auth):
-            findings.append({
-                "category": "Authentication",
-                "reason": f"Reported {method.upper()} failure",
-                "weight": 15
-            })
-
+    auth = [value for key, value in email['headers'] if key.lower() == 'authentication-results']
+    for method in ('spf', 'dkim', 'dmarc'):
+        results = set()
+        for value in auth:
+            results.update(re.findall(rf'\b{method}\s*=\s*([a-z]+)\b', value.lower()))
+        if 'fail' in results or 'softfail' in results:
+            findings.append({'category': 'Authentication', 'reason': f'Reported {method.upper()} failure or soft failure (not independently verified)', 'weight': 15})
+        elif results:
+            findings.append({'category': 'Coverage', 'reason': f'{method.upper()} reported: {", ".join(sorted(results))} (unverified header)', 'weight': 0})
+        else:
+            findings.append({'category': 'Coverage', 'reason': f'{method.upper()} result unavailable', 'weight': 0})
     return findings

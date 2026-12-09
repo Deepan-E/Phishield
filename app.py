@@ -69,7 +69,9 @@ def analyze():
     if isinstance(raw_email, str) and len(raw_email) > MAX_TEXT_LENGTH:
         return invalid('Email exceeds 16000 characters')
     try:
-        result = analyze_email(raw_email)
+        online = (data.get('online') is True if request.is_json
+                  else request.form.get('online') == 'yes')
+        result = analyze_email(raw_email, online=online)
     except (ValueError, LookupError, TypeError):
         return invalid('Unable to process the submitted email')
     try:
