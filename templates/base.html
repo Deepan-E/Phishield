@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PHISHIELD{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="shell">
+    <aside class="sidebar">
+        <a class="brand" href="{{ url_for('home') }}"><span class="brand-icon">P</span> PHISHIELD</a>
+        <p class="nav-label">WORKSPACE</p>
+        <nav aria-label="Workspace">
+            <a class="nav-link {% if request.endpoint in ('home', 'analyze') %}active{% endif %}" href="{{ url_for('home') }}">Email analysis</a>
+            <a class="nav-link {% if request.endpoint in ('history', 'investigation_detail', 'review_investigation') %}active{% endif %}" href="{{ url_for('history') }}">Investigation history</a>
+        </nav>
+        <div class="sidebar-foot"><span class="status-dot"></span> Local workspace<br><small>Rule-based email security</small></div>
+    </aside>
+    <div class="workspace">
+        <header class="topbar"><span>Email security / Investigation workspace</span><span class="mode">Offline analysis</span></header>
+        <main class="container">
+            {% for message in get_flashed_messages() %}<div class="success" role="status">{{ message }}</div>{% endfor %}
+            {% block content %}{% endblock %}
+        </main>
+        <footer>PHISHIELD &mdash; Privacy-conscious email investigation</footer>
+    </div>
+</div>
+</body>
+</html>

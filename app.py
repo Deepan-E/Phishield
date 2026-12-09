@@ -1,70 +1,156 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, render_template, redirect, url_for, flash
+from flask_wtf.csrf import CSRFProtect, CSRFError
 from mysql.connector import Error
 
+from config import SECRET_KEY
 from services.risk_engine import analyze_email
-from services.investigation_service import save_investigation
-
+from services.investigation_service import (
+    save_investigation, list_investigations, get_investigation,
+    update_investigation, RISK_LEVELS, STATUSES
+)
 
 app = Flask(__name__)
+if not SECRET_KEY:
+    raise RuntimeError('SECRET_KEY is missing from .env')
+app.config.update(
+    SECRET_KEY=SECRET_KEY,
+    MAX_CONTENT_LENGTH=256 * 1024,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax'
+)
+csrf = CSRFProtect(app)
+MAX_TEXT_LENGTH = 16000
+MAX_FILE_SIZE = 32 * 1024
 
-app.config["MAX_CONTENT_LENGTH"] = 128 * 1024
+
+def error_response(message, status=400):
+    if request.is_json:
+        return jsonify(error=message), status
+    return render_template('error.html', message=message, status=status), status
 
 
-@app.route("/")
+def database_error():
+    app.logger.error('Database operation failed')
+    return error_response('Unable to complete database operation. Please retry.', 500)
+
+
+@app.route('/')
 def home():
-    return "PHISHIELD is running successfully!"
+    return render_template('index.html')
 
 
-@app.route("/analyze", methods=["POST"])
+@app.route('/analyze', methods=['POST'])
 def analyze():
+    def invalid(message):
+        if request.is_json:
+            return jsonify(error=message), 400
+        return render_template('index.html', error=message), 400
 
-    data = request.get_json(silent=True)
-
-    if not isinstance(data, dict):
-        return jsonify({
-            "error": "Valid JSON input is required"
-        }), 400
-
-    raw_email = data.get("email", "")
-
-    if not isinstance(raw_email, str):
-        return jsonify({
-            "error": "Email must be text"
-        }), 400
-
+    if request.is_json:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return invalid('Valid JSON input is required')
+        raw_email = data.get('email', '')
+        if not isinstance(raw_email, str):
+            return invalid('Email must be text')
+    else:
+        raw_email = request.form.get('email', '')
+        uploaded_file = request.files.get('email_file')
+        if uploaded_file and uploaded_file.filename:
+            if raw_email.strip():
+                return invalid('Use either pasted text or a file, not both')
+            if not uploaded_file.filename.lower().endswith('.eml'):
+                return invalid('Only .eml files are allowed')
+            raw_email = uploaded_file.read(MAX_FILE_SIZE + 1)
+            if len(raw_email) > MAX_FILE_SIZE:
+                return invalid('Email file exceeds the 32 KB limit')
     if not raw_email.strip():
-        return jsonify({
-            "error": "Email content is required"
-        }), 400
-
-    if len(raw_email) > 16000:
-        return jsonify({
-            "error": "Email exceeds the size limit"
-        }), 400
-
-    result = analyze_email(raw_email)
-
+        return invalid('Email content is required')
+    if isinstance(raw_email, str) and len(raw_email) > MAX_TEXT_LENGTH:
+        return invalid('Email exceeds 16000 characters')
+    try:
+        result = analyze_email(raw_email)
+    except (ValueError, LookupError, TypeError):
+        return invalid('Unable to process the submitted email')
     try:
         investigation_id = save_investigation(result)
-
     except Error:
-        app.logger.error("Database operation failed")
+        return database_error()
+    result['investigation_id'] = investigation_id
+    if request.is_json:
+        return jsonify(result), 201
+    return redirect(url_for('investigation_detail', investigation_id=investigation_id), code=303)
 
-        return jsonify({
-            "error": "Unable to save investigation"
-        }), 500
 
-    result["investigation_id"] = investigation_id
+@app.route('/investigations')
+def history():
+    search = request.args.get('q', '').strip()
+    risk = request.args.get('risk', '')
+    status = request.args.get('status', '')
+    try:
+        page = int(request.args.get('page', '1'))
+    except ValueError:
+        return error_response('Invalid page number')
+    if (len(search) > 200 or risk not in ('', *RISK_LEVELS)
+            or status not in ('', *STATUSES) or not 1 <= page <= 10000):
+        return error_response('Invalid search or filter')
+    try:
+        rows, has_next = list_investigations(search, risk, status, page)
+    except Error:
+        return database_error()
+    return render_template('history.html', rows=rows, has_next=has_next,
+                           page=page, q=search, risk=risk, status=status,
+                           risks=RISK_LEVELS, statuses=STATUSES)
 
-    return jsonify(result), 201
+
+@app.route('/investigations/<int:investigation_id>')
+def investigation_detail(investigation_id):
+    try:
+        record = get_investigation(investigation_id)
+    except Error:
+        return database_error()
+    if record is None:
+        return error_response('Investigation not found', 404)
+    return render_template('detail.html', record=record, statuses=STATUSES)
+
+
+@app.route('/investigations/<int:investigation_id>/review', methods=['POST'])
+def review_investigation(investigation_id):
+    status = request.form.get('status', '')
+    notes = request.form.get('notes', '').strip()
+    if status not in STATUSES or len(notes) > 2000:
+        return error_response('Choose a valid status and keep notes within 2000 characters')
+    try:
+        updated = update_investigation(investigation_id, status, notes)
+    except Error:
+        return database_error()
+    if not updated:
+        return error_response('Investigation not found', 404)
+    flash('Investigation review saved.')
+    return redirect(url_for('investigation_detail', investigation_id=investigation_id), code=303)
+
+
+@app.errorhandler(CSRFError)
+def csrf_error(error):
+    return error_response('Invalid or expired security token. Refresh the page.', 400)
 
 
 @app.errorhandler(413)
 def request_too_large(error):
-    return jsonify({
-        "error": "Request exceeds the size limit"
-    }), 413
+    return error_response('Request exceeds the size limit', 413)
 
 
-if __name__ == "__main__":
-    app.run(debug=True)
+@app.after_request
+def security_headers(response):
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
+        "base-uri 'self'; form-action 'self'"
+    )
+    return response
+
+
+if __name__ == '__main__':
+    app.run(host='127.0.0.1', port=5000, debug=False)

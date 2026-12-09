@@ -1,47 +1,69 @@
-from db import transaction
+from db import transaction, fetch_all
+
+RISK_LEVELS = ('Low', 'Medium', 'High')
+STATUSES = ('Pending', 'In Review', 'Resolved')
+PAGE_SIZE = 25
 
 
 def save_investigation(result):
-
     with transaction() as cursor:
-
-        query = """
-            INSERT INTO investigations
-            (sender, subject, risk_score, risk_level)
+        cursor.execute('''
+            INSERT INTO investigations (sender, subject, risk_score, risk_level)
             VALUES (%s, %s, %s, %s)
-        """
-
-        params = (
-            result["sender"],
-            result["subject"],
-            result["risk_score"],
-            result["risk_level"]
-        )
-
-        cursor.execute(query, params)
-
+        ''', (result['sender'], result['subject'], result['risk_score'], result['risk_level']))
         investigation_id = cursor.lastrowid
-
-        finding_query = """
-            INSERT INTO findings
-            (investigation_id, category, reason, weight)
-            VALUES (%s, %s, %s, %s)
-        """
-
-        finding_params = [
-            (
-                investigation_id,
-                finding["category"],
-                finding["reason"],
-                finding["weight"]
-            )
-            for finding in result["findings"]
-        ]
-
-        if finding_params:
-            cursor.executemany(
-                finding_query,
-                finding_params
-            )
-
+        params = [(investigation_id, f['category'], f['reason'], f['weight'])
+                  for f in result['findings']]
+        if params:
+            cursor.executemany('''
+                INSERT INTO findings (investigation_id, category, reason, weight)
+                VALUES (%s, %s, %s, %s)
+            ''', params)
     return investigation_id
+
+
+def list_investigations(search='', risk='', status='', page=1):
+    conditions, params = [], []
+    if search:
+        conditions.append('(LOCATE(%s, sender) > 0 OR LOCATE(%s, subject) > 0)')
+        params.extend([search, search])
+    if risk:
+        conditions.append('risk_level = %s')
+        params.append(risk)
+    if status:
+        conditions.append('status = %s')
+        params.append(status)
+    query = '''SELECT id, sender, subject, risk_score, risk_level, status, created_at
+               FROM investigations'''
+    # Only fixed SQL fragments are joined; all user values are bound parameters.
+    if conditions:
+        query += ' WHERE ' + ' AND '.join(conditions)
+    query += ' ORDER BY id DESC LIMIT %s OFFSET %s'
+    params.extend([PAGE_SIZE + 1, (page - 1) * PAGE_SIZE])
+    rows = fetch_all(query, tuple(params))
+    return rows[:PAGE_SIZE], len(rows) > PAGE_SIZE
+
+
+def get_investigation(investigation_id):
+    with transaction() as cursor:
+        cursor.execute('SELECT * FROM investigations WHERE id = %s', (investigation_id,))
+        record = cursor.fetchone()
+        if record is None:
+            return None
+        cursor.execute('''SELECT category, reason, weight FROM findings
+                          WHERE investigation_id = %s ORDER BY id''', (investigation_id,))
+        record['findings'] = cursor.fetchall()
+        return record
+
+
+def update_investigation(investigation_id, status, notes):
+    if status not in STATUSES or not isinstance(notes, str) or len(notes) > 2000:
+        raise ValueError('Invalid review information')
+    # Check existence independently of rowcount: unchanged values can return 0.
+    with transaction() as cursor:
+        cursor.execute('SELECT id FROM investigations WHERE id = %s FOR UPDATE', (investigation_id,))
+        if cursor.fetchone() is None:
+            return False
+        cursor.execute('UPDATE investigations SET status = %s, notes = %s WHERE id = %s',
+                       (status, notes, investigation_id))
+        return True

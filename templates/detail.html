@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Investigation #{{ record.id }} | PHISHIELD{% endblock %}
+{% block content %}
+<section class="intro heading-row">
+    <div><p class="eyebrow">INVESTIGATION #{{ record.id }}</p><h1>Analysis results</h1><p>Saved evidence and review details.</p></div>
+    <a class="secondary-button" href="{{ url_for('history') }}">Back to history</a>
+</section>
+<div class="detail-grid">
+    <section class="panel">
+        <div class="heading-row"><h2>Risk assessment</h2><span class="risk {{ record.risk_level|lower }}">{{ record.risk_level }} Risk</span></div>
+        <div class="score {{ record.risk_level|lower }}">{{ record.risk_score }} <small>/ 100</small></div>
+        <progress class="{{ record.risk_level|lower }}" value="{{ record.risk_score }}" max="100"></progress>
+        <div class="details">
+            <div><span>Sender</span><strong>{{ record.sender or 'Unavailable' }}</strong></div>
+            <div><span>Subject</span><strong>{{ record.subject or 'Unavailable' }}</strong></div>
+            <div><span>Detected findings</span><strong>{{ record.findings|length }}</strong></div>
+            <div><span>Storage</span><strong>Saved to MySQL</strong></div>
+        </div>
+        <h3>Supporting evidence</h3>
+        {% for finding in record.findings %}
+        <article class="finding"><div><span class="category">{{ finding.category }}</span><p>{{ finding.reason }}</p></div><strong class="weight">+{{ finding.weight }}</strong></article>
+        {% else %}<p class="hint">No suspicious indicators matched the rules at the time of analysis.</p>{% endfor %}
+        <div class="notice">Rule-based assessment only. A low score does not guarantee safety. Missing authentication information does not prove successful authentication.</div>
+    </section>
+    <section class="panel review-panel">
+        <h2>Incident review</h2>
+        <p class="hint">Created: {{ record.created_at }}</p>
+        <form method="post" action="{{ url_for('review_investigation', investigation_id=record.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="status">Review status</label>
+            <select id="status" name="status">{% for item in statuses %}<option value="{{ item }}" {% if record.status == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select>
+            <label for="notes">Investigation notes</label>
+            <textarea class="notes" id="notes" name="notes" maxlength="2000" placeholder="Record observations or actions taken...">{{ record.notes or '' }}</textarea>
+            <p class="hint">Maximum 2000 characters. Do not enter passwords or private data.</p>
+            <button class="primary full" type="submit">Save review</button>
+        </form>
+        <p class="hint">Resolved means the review is complete; it does not mean the email is safe.</p>
+    </section>
+</div>
+{% endblock %}

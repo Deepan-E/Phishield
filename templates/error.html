@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}Request Error | PHISHIELD{% endblock %}
+{% block content %}
+<section class="panel"><p class="eyebrow">ERROR {{ status }}</p><h1>{{ message }}</h1><a class="secondary-button" href="{{ url_for('home') }}">Return to analysis</a></section>
+{% endblock %}
