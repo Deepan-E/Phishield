@@ -19,6 +19,17 @@ def save_investigation(result):
                 INSERT INTO findings (investigation_id, category, reason, weight)
                 VALUES (%s, %s, %s, %s)
             ''', params)
+        # Save profile and indicators in the same transaction as the result.
+        profile = result.get('correlation')
+        if profile is not None:
+            cursor.execute('INSERT INTO correlation_profiles (investigation_id, fingerprint) VALUES (%s, %s)',
+                           (investigation_id, profile['fingerprint']))
+            if profile['indicators']:
+                cursor.executemany('''
+                    INSERT INTO investigation_indicators
+                    (investigation_id, indicator_type, indicator_value)
+                    VALUES (%s, %s, %s)
+                ''', [(investigation_id, kind, value) for kind, value in profile['indicators']])
     return investigation_id
 
 

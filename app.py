@@ -4,6 +4,8 @@ from mysql.connector import Error
 
 from config import SECRET_KEY
 from services.risk_engine import analyze_email
+from services.correlation_indicators import normalize_domain
+from services.campaign_service import list_campaigns, get_campaign_members
 from services.dashboard_service import get_dashboard
 from services.report_generator import generate_report
 from services.investigation_service import (
@@ -80,10 +82,35 @@ def analyze():
         investigation_id = save_investigation(result)
     except Error:
         return database_error()
+    result.pop('correlation', None)  # Internal fingerprint and indicators stay local.
     result['investigation_id'] = investigation_id
     if request.is_json:
         return jsonify(result), 201
     return redirect(url_for('investigation_detail', investigation_id=investigation_id), code=303)
+
+
+@app.route('/campaigns')
+def campaigns():
+    try:
+        rows = list_campaigns()
+    except Error:
+        return database_error()
+    return render_template('campaigns.html', rows=rows)
+
+
+@app.route('/campaigns/members')
+def campaign_members():
+    origin = request.args.get('origin', '')
+    link = request.args.get('link', '')
+    if (not origin or not link or origin == link or len(origin) > 253 or len(link) > 253
+            or normalize_domain(origin) != origin or normalize_domain(link) != link):
+        return error_response('Invalid campaign indicators')
+    try:
+        rows, truncated = get_campaign_members(origin, link)
+    except Error:
+        return database_error()
+    return render_template('campaign_members.html', rows=rows, origin=origin,
+                           link=link, truncated=truncated)
 
 
 @app.route('/dashboard')

@@ -1,4 +1,5 @@
 from services.email_parser import parse_email
+from services.correlation_indicators import extract_profile
 from analyzers.sender import analyze_sender
 from analyzers.url import analyze_urls
 from analyzers.content import analyze_content
@@ -13,4 +14,5 @@ def analyze_email(raw_email, online=False):
     score = min(sum(item['weight'] for item in findings), 100)
     risk = 'High' if score >= 70 else 'Medium' if score >= 30 else 'Low'
     return {'sender': email['sender'], 'subject': email['subject'], 'risk_score': score,
-            'risk_level': risk, 'findings': findings}
+            'risk_level': risk, 'findings': findings,
+            'correlation': extract_profile(raw_email, email)}

@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Related Investigations | PHISHIELD{% endblock %}
+{% block content %}
+<section class="intro heading-row">
+    <div><p class="eyebrow">THREAT CORRELATION</p><h1>Related investigations</h1><p>Matching emails in the last 30 days.</p></div>
+    <a class="secondary-button" href="{{ url_for('campaigns') }}">Back to campaigns</a>
+</section>
+<section class="panel">
+    <h2>Shared indicators</h2>
+    <div class="details"><div><span>Origin domain (sender or Reply-To)</span><strong>{{ origin }}</strong></div><div><span>Link hostname</span><strong>{{ link }}</strong></div></div>
+    <p class="hint">These domains are shown as text, not links. Manual investigation is required to confirm a relationship.</p>
+</section>
+<section class="panel">
+    <h2>Matching investigations</h2>
+    <div class="table-wrap"><table>
+        <thead><tr><th>ID</th><th>Sender / Subject</th><th>Risk</th><th>Score</th><th>Status</th><th>Created</th><th>Action</th></tr></thead>
+        <tbody>{% for row in rows %}
+            <tr><td>#{{ row.id }}</td><td class="email-cell"><strong>{{ row.subject or 'No subject' }}</strong><span>{{ row.sender or 'Unavailable' }}</span></td><td><span class="risk {{ row.risk_level|lower }}">{{ row.risk_level }}</span></td><td>{{ row.risk_score }}/100</td><td><span class="status">{{ row.status }}</span></td><td class="date">{{ row.created_at }}</td><td><a class="secondary-button compact" href="{{ url_for('investigation_detail', investigation_id=row.id) }}">View</a></td></tr>
+        {% else %}<tr><td colspan="7" class="empty">No matching investigations.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if truncated %}<p class="hint">Showing the newest 100 matching investigations.</p>{% endif %}
+</section>
+{% endblock %}
