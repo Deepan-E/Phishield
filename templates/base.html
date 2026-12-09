@@ -20,6 +20,7 @@
             <a class="nav-link {% if request.endpoint in ('history', 'investigation_detail', 'review_investigation') %}active{% endif %}" href="{{ url_for('history') }}">Investigation history</a>
             <a class="nav-link {% if request.endpoint in ('campaigns', 'campaign_members') %}active{% endif %}" href="{{ url_for('campaigns') }}">Threat campaigns</a>
             <a class="nav-link {% if request.endpoint in ('mailbox', 'mailbox_scan', 'mailbox_disconnect') %}active{% endif %}" href="{{ url_for('mailbox') }}">Mailbox monitoring</a>
+            <a class="nav-link {% if request.endpoint == 'assurance' %}active{% endif %}" href="{{ url_for('assurance') }}">Monitoring assurance</a>
         </nav>
         <div class="sidebar-foot"><span class="status-dot"></span> Local workspace<br><small>Rule-based email security</small></div>
     </aside>

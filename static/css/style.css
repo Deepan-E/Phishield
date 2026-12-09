@@ -124,3 +124,35 @@ footer { padding: 18px 28px; text-align: center; font-size: 12px; color: var(--m
 .indicator-row progress { height:6px; margin-top:5px; color:#a3a3a3; }
 @media(max-width:1100px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.analytics-grid{grid-template-columns:1fr;}}
 @media(max-width:480px){.metric-grid{grid-template-columns:1fr;}.distribution{gap:10px;}.metric>strong{font-size:28px;}}
+/* Investigation overview: risk and coverage are independent metrics. */
+.investigation-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin-bottom:18px; }
+.investigation-summary .panel { margin:0; }
+.assessment-card .heading-row { gap:8px; }
+.assessment-value { font-size:clamp(38px,4vw,54px); font-weight:750; letter-spacing:-2px; line-height:1.2; margin:16px 0 10px; }
+.assessment-value small { font-size:22px; color:var(--muted); letter-spacing:0; }
+.assessment-value.unavailable { color:var(--muted); }
+.assessment-card progress { display:block; height:9px; }
+.assessment-card .hint { margin:12px 0 0; }
+.compact-investigation .email-summary { padding:14px; }
+.email-summary .details { margin:0; }
+.email-summary .details > div { border:0; background:transparent; padding:4px 8px; }
+.evidence-heading { margin-bottom:16px; }
+.evidence-group { border:1px solid var(--border); border-radius:9px; padding:13px 15px; margin:12px 0; background:var(--background); }
+.evidence-group h3 { font-size:14px; margin:0 0 5px; }
+.evidence-group .finding { padding:9px 0; }
+.evidence-group .finding:last-child { border-bottom:0; padding-bottom:2px; }
+.evidence-group .finding p { margin:0; }
+.qr-summary { display:grid; gap:3px; padding:10px 14px; border-left:2px solid var(--muted); margin:15px 0; background:var(--secondary); border-radius:4px; overflow-wrap:anywhere; }
+.qr-summary strong { font-size:13px; font-weight:600; }
+.all-findings { margin-top:18px; border:1px solid #363636; border-radius:8px; background:var(--secondary); }
+.all-findings summary { display:flex; justify-content:space-between; align-items:center; gap:12px; list-style:none; padding:12px 15px; font-size:13px; font-weight:650; cursor:pointer; }
+.all-findings summary::-webkit-details-marker { display:none; }
+.all-findings summary:hover { background:#242424; border-radius:8px; }
+.all-findings .when-open { display:none; }
+.all-findings[open] .when-open { display:inline; }
+.all-findings[open] .when-closed { display:none; }
+.all-findings .expand-indicator { font-size:18px; font-weight:400; line-height:1; }
+.all-findings[open] .expand-indicator { transform:rotate(45deg); }
+.all-findings-body { padding:0 15px 12px; }
+.assessment-note { margin:16px 0 0; }
+@media(max-width:700px){.investigation-summary{grid-template-columns:1fr;gap:12px;}.assessment-card .heading-row h2{font-size:17px;}}

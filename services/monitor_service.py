@@ -120,3 +120,12 @@ def disconnect():
             STATE.update(account=None, last_scan=None, stats=None, total_imported=0, total_high=0)
     finally:
         _finish()
+
+
+def assurance_check(recover=False):
+    from services.assurance_service import run_check
+    _claim(require_paused=True)
+    try:
+        return run_check(recover=recover)
+    finally:
+        _finish()

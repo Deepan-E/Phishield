@@ -60,4 +60,5 @@ def parse_email(raw_email):
         'headers': [(key, str(value)) for key, value in message.items()],
         'urls': list(dict.fromkeys(urls)),
         'html_links': parsed.links,
+        '_message': message,
     }

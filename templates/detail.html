@@ -1,30 +1,85 @@
 {% extends 'base.html' %}
 {% block title %}Investigation #{{ record.id }} | PHISHIELD{% endblock %}
 {% block content %}
+{% set positive = record.findings | selectattr('weight', 'gt', 0) | list %}
+{% set coverage = record.findings | selectattr('category', 'equalto', 'Evidence coverage') | list %}
+{% set percent = (coverage[0].reason.split('%', 1)[0] | int(-1)) if coverage else -1 %}
+{% set valid_coverage = 0 <= percent <= 100 %}
+{% set coverage_class = 'low' if percent >= 80 else 'medium' %}
 <section class="intro heading-row">
-    <div><p class="eyebrow">INVESTIGATION #{{ record.id }}</p><h1>Analysis results</h1><p>Saved evidence and review details.</p></div>
+    <div><p class="eyebrow">INVESTIGATION #{{ record.id }}</p><h1>Analysis results</h1><p>Risk assessment and supporting evidence.</p></div>
     <div class="action-group">
         <a class="secondary-button" href="{{ url_for('history') }}">Back to history</a>
         <a class="primary" href="{{ url_for('investigation_report', investigation_id=record.id) }}">Download PDF</a>
     </div>
 </section>
-<div class="detail-grid">
-    <section class="panel">
-        <div class="heading-row"><h2>Risk assessment</h2><span class="risk {{ record.risk_level|lower }}">{{ record.risk_level }} Risk</span></div>
-        <div class="score {{ record.risk_level|lower }}">{{ record.risk_score }} <small>/ 100</small></div>
-        <progress class="{{ record.risk_level|lower }}" value="{{ record.risk_score }}" max="100"></progress>
-        <div class="details">
-            <div><span>Sender</span><strong>{{ record.sender or 'Unavailable' }}</strong></div>
-            <div><span>Subject</span><strong>{{ record.subject or 'Unavailable' }}</strong></div>
-            <div><span>Recorded indicators and checks</span><strong>{{ record.findings|length }}</strong></div>
-            <div><span>Storage</span><strong>Saved to MySQL</strong></div>
-        </div>
-        <h3>Supporting evidence and check coverage</h3>
-        {% for finding in record.findings %}
-        <article class="finding"><div><span class="category">{{ finding.category }}</span><p>{{ finding.reason }}</p></div>{% if finding.weight %}<strong class="weight">+{{ finding.weight }}</strong>{% else %}<span class="status">Info · 0</span>{% endif %}</article>
-        {% else %}<p class="hint">No suspicious indicators matched the rules at the time of analysis.</p>{% endfor %}
-        <div class="notice">Rule-based assessment only. A low score does not guarantee safety. Missing authentication information does not prove successful authentication.</div>
+<div class="investigation-summary">
+    <section class="panel assessment-card">
+        <div class="heading-row"><h2>Risk score</h2><span class="risk {{ record.risk_level|lower }}">{{ record.risk_level }} Risk</span></div>
+        <div class="assessment-value {{ record.risk_level|lower }}">{{ record.risk_score }} <small>/ 100</small></div>
+        <progress class="{{ record.risk_level|lower }}" value="{{ record.risk_score }}" max="100" aria-label="Risk score"></progress>
+        <p class="hint">{{ positive|length }} scored finding{{ '' if positive|length == 1 else 's' }} &middot; Rule-based assessment</p>
     </section>
+    <section class="panel assessment-card">
+        <div class="heading-row"><h2>Evidence coverage</h2>{% if valid_coverage %}<span class="risk {{ coverage_class }}">{{ 'High coverage' if percent >= 80 else 'Incomplete' }}</span>{% endif %}</div>
+        {% if valid_coverage %}
+        <div class="assessment-value {{ coverage_class }}">{{ percent }}<small>%</small></div>
+        <progress class="{{ coverage_class }}" value="{{ percent }}" max="100" aria-label="Evidence coverage"></progress>
+        <p class="hint">{{ coverage[0].reason.split(').', 1)[0].split('(', 1)[1] if '(' in coverage[0].reason else 'Applicable local check groups inspected' }}</p>
+        {% else %}
+        <div class="assessment-value unavailable">&mdash;</div>
+        <p class="hint">Coverage was not recorded for this investigation.</p>
+        {% endif %}
+    </section>
+</div>
+<div class="detail-grid compact-investigation">
+    <div class="investigation-evidence">
+        <section class="panel email-summary">
+            <div class="details">
+                <div><span>Sender</span><strong>{{ record.sender or 'Unavailable' }}</strong></div>
+                <div><span>Subject</span><strong>{{ record.subject or 'Unavailable' }}</strong></div>
+            </div>
+        </section>
+        <section class="panel">
+            <div class="heading-row evidence-heading"><h2>Supporting evidence</h2><span class="hint">{{ positive|length }} scored finding{{ '' if positive|length == 1 else 's' }}</span></div>
+            {% for group in positive | groupby('category') %}
+            <section class="evidence-group">
+                <h3>{{ group.grouper }} analysis</h3>
+                {% for finding in group.list %}
+                <article class="finding"><div><p>{{ finding.reason }}</p></div><strong class="weight">+{{ finding.weight }}</strong></article>
+                {% endfor %}
+            </section>
+            {% else %}
+            <p class="hint">No scored suspicious indicators were found.</p>
+            {% endfor %}
+            {% set qr = record.findings | selectattr('category', 'equalto', 'QR code') | list %}
+            {% set decoded = namespace(hosts=[]) %}
+            {% for finding in qr %}
+                {% if ': decoded HTTP(S) destination hostname ' in finding.reason %}
+                    {% set host = finding.reason.rsplit(': decoded HTTP(S) destination hostname ', 1)[1] %}
+                    {% if host not in decoded.hosts %}{% set decoded.hosts = decoded.hosts + [host] %}{% endif %}
+                {% endif %}
+            {% endfor %}
+            {% if decoded.hosts %}
+            <div class="qr-summary"><span class="hint">QR code &middot; Decoded destination{{ 's' if decoded.hosts|length > 1 else '' }}</span><strong>{{ decoded.hosts | join(', ') }}</strong></div>
+            {% endif %}
+            <details class="all-findings">
+                <summary><span class="when-closed">View all findings ({{ record.findings|length }})</span><span class="when-open">Hide full findings</span><span class="expand-indicator" aria-hidden="true">+</span></summary>
+                <div class="all-findings-body">
+                    <p class="hint">All saved evidence, including informational checks and fingerprints.</p>
+                    {% for group in record.findings | groupby('category') %}
+                    <section class="evidence-group"><h3>{{ group.grouper }}</h3>
+                        {% for finding in group.list %}
+                        <article class="finding"><div><p>{{ finding.reason }}</p></div>{% if finding.weight > 0 %}<strong class="weight">+{{ finding.weight }}</strong>{% else %}<span class="status">Info &middot; {{ finding.weight }}</span>{% endif %}</article>
+                        {% endfor %}
+                    </section>
+                    {% else %}<p class="hint">No findings recorded.</p>{% endfor %}
+                    <p class="hint">Coverage counts applicable local checks, including suspicious checks. Reported authentication is not verified; optional reputation is excluded.</p>
+                </div>
+            </details>
+            <p class="hint assessment-note">{% if valid_coverage and percent < 80 %}Incomplete evidence; manual review recommended. {% endif %}A low risk score does not guarantee safety.</p>
+        </section>
+    </div>
     <section class="panel review-panel">
         <h2>Incident review</h2>
         <p class="hint">Created: {{ record.created_at }}</p>
@@ -37,7 +92,7 @@
             <p class="hint">Maximum 2000 characters. Do not enter passwords or private data.</p>
             <button class="primary full" type="submit">Save review</button>
         </form>
-        <p class="hint">Resolved means the review is complete; it does not mean the email is safe.</p>
+        <p class="hint">Resolved means review is complete, not that the email is safe.</p>
     </section>
 </div>
 {% endblock %}

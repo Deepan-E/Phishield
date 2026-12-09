@@ -15,7 +15,7 @@ CLIENT_FILE = PRIVATE_DIR / 'gmail_client.json'
 TOKEN_FILE = PRIVATE_DIR / 'gmail_token.json'
 BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me'
 LIMIT = 10
-MAX_BYTES = 32 * 1024
+MAX_BYTES = 2 * 1024 * 1024
 LOCK = Lock()
 
 
@@ -113,7 +113,7 @@ def process_messages(session, account, messages, inbox_only=False):
                 stats['skipped'] += 1
                 continue
             result = analyze_email(raw, online=False)
-        except (GmailNotFound, ValueError, LookupError, TypeError, KeyError):
+        except (GmailNotFound, ValueError, LookupError, TypeError, KeyError, RecursionError):
             stats['skipped'] += 1
             continue
         result['gmail_key'] = key

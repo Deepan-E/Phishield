@@ -19,13 +19,13 @@ if not SECRET_KEY:
     raise RuntimeError('SECRET_KEY is missing from .env')
 app.config.update(
     SECRET_KEY=SECRET_KEY,
-    MAX_CONTENT_LENGTH=256 * 1024,
+    MAX_CONTENT_LENGTH=3 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax'
 )
 csrf = CSRFProtect(app)
 MAX_TEXT_LENGTH = 16000
-MAX_FILE_SIZE = 32 * 1024
+MAX_FILE_SIZE = 2 * 1024 * 1024
 
 
 def error_response(message, status=400):
@@ -68,7 +68,7 @@ def analyze():
                 return invalid('Only .eml files are allowed')
             raw_email = uploaded_file.read(MAX_FILE_SIZE + 1)
             if len(raw_email) > MAX_FILE_SIZE:
-                return invalid('Email file exceeds the 32 KB limit')
+                return invalid('Email file exceeds the 2 MiB limit')
     if not raw_email.strip():
         return invalid('Email content is required')
     if isinstance(raw_email, str) and len(raw_email) > MAX_TEXT_LENGTH:
@@ -77,7 +77,7 @@ def analyze():
         online = (data.get('online') is True if request.is_json
                   else request.form.get('online') == 'yes')
         result = analyze_email(raw_email, online=online)
-    except (ValueError, LookupError, TypeError):
+    except (ValueError, LookupError, TypeError, RecursionError):
         return invalid('Unable to process the submitted email')
     try:
         investigation_id = save_investigation(result)
@@ -141,6 +141,25 @@ def mailbox_disconnect():
         return error_response('Unable to remove local authorization.', 500)
     flash('Local authorization removed. Revoke PHISHIELD in your Google Account to end access completely.')
     return redirect(url_for('mailbox'), code=303)
+
+
+@app.route('/assurance', methods=['GET', 'POST'])
+def assurance():
+    data = None
+    error = None
+    status = 200
+    if request.method == 'POST':
+        action = request.form.get('action')
+        if action not in ('check', 'recover'):
+            return error_response('Invalid assurance operation', 400)
+        try:
+            data = monitor.assurance_check(recover=action == 'recover')
+        except gmail_service.MailboxError as exc:
+            error, status = str(exc), 400
+        except Error:
+            return database_error()
+    return render_template('assurance.html', data=data, error=error,
+                           connected=gmail_service.connected(), monitor=monitor.snapshot()), status
 
 
 @app.route('/campaigns')

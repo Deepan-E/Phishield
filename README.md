@@ -1,12 +1,12 @@
 # PHISHIELD
 
-**v2.0 — Automated Email Threat Detection & Campaign Correlation System**
+**v3.0 in development — Email Threat Intelligence & Security Assurance Platform**
 
 PHISHIELD is a local, offline-first email investigation platform that identifies suspicious email characteristics using explainable rules. An optional VirusTotal domain reputation lookup enriches manual investigations. Authorized Gmail inbox monitoring analyzes new messages locally and surfaces high-risk alerts. It is an educational cybersecurity project, not a production email gateway or a guarantee that an email is safe.
 
 ## Features
 
-- Paste raw email text or upload an `.eml` file (up to 32 KB; pasted text up to 16,000 characters).
+- Paste raw email text or upload an `.eml` file (up to 2 MiB; pasted text up to 16,000 characters).
 - Parse sender, subject, body, links and available authentication headers.
 - Detect Reply-To mismatches, lookalike sender domains, deceptive HTML links, URL shorteners, IP-based URLs and social-engineering language.
 - Display reported SPF, DKIM and DMARC results and distinguish unavailable information from a failure.
@@ -18,6 +18,9 @@ PHISHIELD is a local, offline-first email investigation platform that identifies
 - Correlate suspicious investigations using matching origin domains and link hostnames, with distinct SHA-256 message fingerprints.
 - Connect Gmail with read-only OAuth 2.0; scan manually or monitor automatically every 60 seconds after each completed scan.
 - Use incremental Gmail history checkpoints and account-scoped message keys to avoid duplicate imports.
+
+- Compare up to 50 current inbox messages from the last seven days with saved Gmail import records; retry up to 10 unaccounted messages per request.
+- Show independent local evidence coverage and bounded attachment/embedded-raster QR inspection. See [security assurance and static analysis](docs/security_assurance.md).
 
 ## Interface
 
@@ -39,7 +42,7 @@ PHISHIELD is a local, offline-first email investigation platform that identifies
 
 ## Architecture and technology
 
-A modular monolith using Python, Flask, Jinja2, HTML/CSS, local SVG charts, MySQL Community Edition, MySQL Connector/Python, python-dotenv, Flask-WTF, ReportLab, google-auth-oauthlib, requests and pytest. No ORM, machine learning, paid service or cloud infrastructure is required for the local demonstration.
+A modular monolith using Python, Flask, Jinja2, HTML/CSS, local SVG charts, MySQL Community Edition, MySQL Connector/Python, python-dotenv, Flask-WTF, ReportLab, google-auth-oauthlib, requests, Pillow, OpenCV (headless), NumPy and pytest. No ORM, machine learning, paid service or cloud infrastructure is required for the local demonstration.
 
 ```mermaid
 flowchart TD
@@ -153,7 +156,7 @@ The automated tests use synthetic emails and mocked database/provider operations
 
 The brand list is small, the rule weights are not calibrated on a labeled dataset, and legitimate emails can trigger warnings. Authentication headers are reported observations, not independently verified cryptographic results. Only selected message body parts and one eligible hostname are checked; attachments, redirect chains, destination pages and all possible phishing techniques are not analyzed. VirusTotal availability and quota are external dependencies. The optional free public API is not intended for commercial use. No production security or detection-accuracy claim is made.
 
-Monitoring requires the local Python process, MySQL and internet access. Initial scan is limited to 10 inbox messages; subsequent scans use Gmail history. Messages above 32 KiB and messages outside Inbox are skipped. Expired checkpoints require an explicit limited reset. Campaign matches are candidates, not confirmed attacks; older v1 investigations lack indicators. No automatic deletion, blocking, external alerts or mailbox-specific access separation is implemented.
+Monitoring requires the local Python process, MySQL and internet access. Initial scan is limited to 10 inbox messages; subsequent scans use Gmail history. Messages above 2 MiB and messages outside Inbox are skipped. Expired checkpoints require an explicit limited reset. Campaign matches are candidates, not confirmed attacks; older v1 investigations lack indicators. No automatic deletion, blocking, external alerts or mailbox-specific access separation is implemented.
 
 ## Project structure
 

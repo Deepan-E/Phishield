@@ -27,15 +27,15 @@ def test_security_headers(client):
 
 
 def test_oversized_request(client):
-    response = client.post('/analyze', data={'email': 'a' * (256 * 1024 + 1)})
+    response = client.post('/analyze', data={'email': 'a' * (3 * 1024 * 1024 + 1)})
     assert response.status_code == 413
     assert response.headers['Cache-Control'] == 'no-store'
 
 
 def test_oversized_eml(client):
-    response = client.post('/analyze', data={'email_file': (BytesIO(b'x' * (32 * 1024 + 1)), 'test.eml')})
+    response = client.post('/analyze', data={'email_file': (BytesIO(b'x' * (2 * 1024 * 1024 + 1)), 'test.eml')})
     assert response.status_code == 400
-    assert b'32 KB' in response.data
+    assert b'2 MiB' in response.data
 
 
 def test_dual_input_rejected(client):

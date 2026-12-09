@@ -4,7 +4,7 @@
 <section class="intro">
     <p class="eyebrow">EMAIL ANALYSIS</p>
     <h1>Investigate suspicious emails</h1>
-    <p>Inspect sender identities, URLs, content and reported authentication results without opening suspicious links.</p>
+    <p>Inspect sender identities, URLs, content, attachments, QR codes and reported authentication results without opening suspicious links.</p>
 </section>
 {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
 <section class="panel">
@@ -17,7 +17,7 @@
         <div class="separator">OR</div>
         <label for="email_file">Upload an email file</label>
         <input type="file" id="email_file" name="email_file" accept=".eml">
-        <p class="hint">Supported format: .eml | Maximum size: 32 KB</p>
+        <p class="hint">Supported format: .eml | Maximum size: 2 MiB</p>
         <div class="checkbox-card">
             <label class="checkbox-row" for="online">
                 <input type="checkbox" id="online" name="online" value="yes">
