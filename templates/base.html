@@ -9,7 +9,10 @@
 <body>
 <div class="shell">
     <aside class="sidebar">
-        <a class="brand" href="{{ url_for('home') }}"><span class="brand-icon">P</span> PHISHIELD</a>
+        <a class="brand" href="{{ url_for('home') }}">
+            <img class="brand-logo" src="{{ url_for('static', filename='images/logo.svg') }}" alt="">
+            <span>PHISHIELD</span>
+        </a>
         <p class="nav-label">WORKSPACE</p>
         <nav aria-label="Workspace">
             <a class="nav-link {% if request.endpoint in ('home', 'analyze') %}active{% endif %}" href="{{ url_for('home') }}">Email analysis</a>
