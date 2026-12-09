@@ -7,6 +7,8 @@ from services import gmail_service, monitor_service as monitor
 from services.risk_engine import analyze_email
 from services.correlation_indicators import normalize_domain
 from services.campaign_service import list_campaigns, get_campaign_members
+from services.graph_service import graph_overview
+from services.evaluation_service import read_cases, evaluate
 from services.dashboard_service import get_dashboard
 from services.report_generator import generate_report
 from services.investigation_service import (
@@ -184,6 +186,35 @@ def campaign_members():
         return database_error()
     return render_template('campaign_members.html', rows=rows, origin=origin,
                            link=link, truncated=truncated)
+
+
+@app.route('/campaigns/graph')
+def campaign_graph():
+    group = request.args.get('group')
+    try:
+        group = int(group) if group is not None else None
+    except ValueError:
+        return error_response('Invalid group identifier')
+    if group is not None and not 1 <= group <= 2147483647:
+        return error_response('Invalid group identifier')
+    try:
+        data = graph_overview(group)
+    except Error:
+        return database_error()
+    if group is not None and data['selected'] is None:
+        return error_response('Campaign group no longer available. Open Threat campaigns to refresh.', 404)
+    return render_template('campaign_graph.html', data=data)
+
+
+@app.route('/evaluation', methods=['GET', 'POST'])
+def evaluation():
+    data = None
+    if request.method == 'POST':
+        try:
+            data = evaluate(read_cases())
+        except (OSError, ValueError, LookupError, TypeError, RecursionError):
+            return error_response('Unable to evaluate the bundled synthetic cases.', 500)
+    return render_template('evaluation.html', data=data)
 
 
 @app.route('/dashboard')

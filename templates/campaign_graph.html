@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Campaign Intelligence | PHISHIELD{% endblock %}
+{% block content %}
+<section class="intro heading-row"><div><p class="eyebrow">ADVANCED THREAT INTELLIGENCE</p><h1>Campaign relationships</h1><p>Discover connected suspicious investigations.</p></div><a class="secondary-button" href="{{ url_for('campaigns') }}">Domain-pair view</a></section>
+<div class="metric-grid">
+  <div class="metric"><span>Candidate campaigns</span><strong>{{ data.groups|length }}</strong><small>Connected groups</small></div>
+  <div class="metric"><span>Distinct emails inspected</span><strong>{{ data.unique }}</strong><small>{{ data.scanned }} recent investigations</small></div>
+  <div class="metric"><span>Direct relationships</span><strong>{{ data.edge_count }}</strong><small>Two corroborating signal types</small></div>
+  <div class="metric"><span>Observation window</span><strong>30<small>days</small></strong><small>Risk score ≥ 30</small></div>
+</div>
+{% if data.truncated %}<div class="notice">Showing the latest 200 qualifying investigations only.</div>{% endif %}
+{% if data.selected %}
+<section class="panel"><div class="heading-row"><h2>Candidate groups</h2><span class="hint">Select a group to inspect</span></div>
+<div class="table-wrap"><table><thead><tr><th>Group</th><th>Distinct emails</th><th>Direct links</th><th>Highest risk score</th><th>Action</th></tr></thead><tbody>
+{% for group in data.groups %}<tr><td>Group {{ group.id }}</td><td>{{ group.members|length }}</td><td>{{ group.edges|length }}</td><td>{{ group.max_risk }}/100</td><td><a class="secondary-button compact" href="{{ url_for('campaign_graph', group=group.id) }}">{{ 'Selected' if group.id == data.selected.id else 'View graph' }}</a></td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel graph-panel"><div class="heading-row"><div><h2>Threat relationship graph</h2><p class="hint">Group {{ data.selected.id }} · {{ data.selected.members|length }} distinct emails · click a node to open its investigation</p></div></div>
+<svg class="relationship-graph" viewBox="0 0 620 360" role="img" aria-label="Direct relationships between investigations">
+{% for edge in data.layout.lines %}<line x1="{{ edge.x1 }}" y1="{{ edge.y1 }}" x2="{{ edge.x2 }}" y2="{{ edge.y2 }}" class="relationship-line"/>{% endfor %}
+{% for node in data.layout.nodes %}<a href="{{ url_for('investigation_detail', investigation_id=node.id) }}" aria-label="Investigation {{ node.id }}"><circle cx="{{ node.x }}" cy="{{ node.y }}" r="29" class="graph-node {{ node.risk_level|lower }}"/><text x="{{ node.x }}" y="{{ node.y-2 }}" class="graph-node-label" text-anchor="middle">#{{ node.id }}</text><text x="{{ node.x }}" y="{{ node.y+13 }}" class="graph-node-score" text-anchor="middle">{{ node.risk_score }}/100</text><title>{{ node.subject or 'No subject' }}</title></a>{% endfor %}
+</svg><div class="action-group graph-legend"><span class="medium">● Medium risk</span><span class="high">● High risk</span><span>― Direct relationship</span></div>
+{% if data.layout.truncated %}<p class="hint">Graph shows up to 12 connected nodes. Full membership is listed below.</p>{% endif %}
+</section>
+<section class="panel"><h2>Related investigations</h2><div class="table-wrap"><table><thead><tr><th>ID</th><th>Subject</th><th>Risk score</th><th>Action</th></tr></thead><tbody>{% for row in data.selected.members %}<tr><td>#{{ row.id }}</td><td class="email-cell">{{ row.subject or 'No subject' }}</td><td class="{{ row.risk_level|lower }}">{{ row.risk_score }}/100</td><td><a class="secondary-button compact" href="{{ url_for('investigation_detail', investigation_id=row.id) }}">View</a></td></tr>{% endfor %}</tbody></table></div>
+<details class="all-findings"><summary>View direct matching evidence ({{ data.selected.edges|length }} links)<span class="expand-indicator">+</span></summary><div class="all-findings-body">{% for edge in data.selected.edges[:100] %}<div class="evidence-group"><h3>#{{ edge.a }} ↔ #{{ edge.b }}</h3>{% for kind,value in edge.signals %}<p class="hint graph-signal">{{ {'origin_domain':'Origin domain','link_host':'Link hostname','attachment_hash':'Attachment SHA-256'}[kind] }}: {{ value }}</p>{% endfor %}</div>{% endfor %}{% if data.selected.edges|length > 100 %}<p class="hint">Showing the first 100 direct relationships.</p>{% endif %}</div></details></section>
+{% else %}<section class="panel"><h2>No candidate groups yet</h2><p class="hint">At least two distinct suspicious investigations must share corroborating indicators. The original domain-pair view is still available.</p></section>{% endif %}
+<p class="hint">Candidate groups are not confirmed campaigns. A direct edge requires distinct matching origin and link domains, or a matching attachment hash plus a matching domain. BFS connects indirect relationships; group identifiers are temporary. Older emails without saved indicators cannot be correlated.</p>
+{% endblock %}

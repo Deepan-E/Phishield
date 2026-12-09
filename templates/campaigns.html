@@ -3,7 +3,7 @@
 {% block content %}
 <section class="intro heading-row">
     <div><p class="eyebrow">THREAT CORRELATION</p><h1>Threat campaigns</h1><p>Potentially related email investigations, based on shared indicators.</p></div>
-    <a class="primary" href="{{ url_for('home') }}">+ New investigation</a>
+    <div class="action-group"><a class="secondary-button" href="{{ url_for('campaign_graph') }}">Relationship graph</a><a class="primary" href="{{ url_for('home') }}">+ New investigation</a></div>
 </section>
 <div class="metric-grid">
     <div class="metric"><span>Candidate groups shown</span><strong>{{ rows|length }}</strong><small>Up to 50 groups</small></div>

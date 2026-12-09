@@ -22,6 +22,9 @@ PHISHIELD is a local, offline-first email investigation platform that identifies
 - Compare up to 50 current inbox messages from the last seven days with saved Gmail import records; retry up to 10 unaccounted messages per request.
 - Show independent local evidence coverage and bounded attachment/embedded-raster QR inspection. See [security assurance and static analysis](docs/security_assurance.md).
 
+- Explore graph-based campaign relationships using BFS, shared domains and recorded attachment hashes.
+- Evaluate the offline rule engine against 28 labeled synthetic messages with a confusion matrix and five metrics. See [advanced intelligence and evaluation](docs/advanced_intelligence.md).
+
 ## Interface
 
 ![Email analysis](docs/screenshots/homepage.png)

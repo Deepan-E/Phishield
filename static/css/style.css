@@ -156,3 +156,17 @@ footer { padding: 18px 28px; text-align: center; font-size: 12px; color: var(--m
 .all-findings-body { padding:0 15px 12px; }
 .assessment-note { margin:16px 0 0; }
 @media(max-width:700px){.investigation-summary{grid-template-columns:1fr;gap:12px;}.assessment-card .heading-row h2{font-size:17px;}}
+
+/* V3 campaign intelligence and evaluation */
+.relationship-graph { display:block; width:100%; max-height:390px; background:var(--background); border:1px solid var(--border); border-radius:12px; }
+.relationship-line { stroke:#777; stroke-width:2; }
+.graph-node { fill:#171717; stroke:currentColor; stroke-width:2.5; }
+.graph-node-label { fill:var(--text); font-size:13px; font-weight:700; }
+.graph-node-score { fill:var(--muted); font-size:10px; }
+.relationship-graph a:hover .graph-node, .relationship-graph a:focus .graph-node { stroke-width:4; }
+.graph-legend { font-size:12px; margin-top:12px; color:var(--muted); }
+.graph-signal { overflow-wrap:anywhere; }
+.evaluation-metrics { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.matrix td strong { display:block; font-size:27px; }
+.matrix td small { display:block; color:var(--muted); font-size:11px; }
+@media(max-width:1050px) { .evaluation-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }

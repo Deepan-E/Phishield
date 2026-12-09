@@ -1,0 +1,215 @@
+id,label,scenario,email
+E01,legitimate,Routine staff meeting,"From: a@office.example
+Subject: Team meeting
+
+Meeting in room 2 at noon."
+E02,legitimate,Library return reminder,"From: desk@library.example
+Subject: Return reminder
+
+Your book is due Friday."
+E03,legitimate,Genuine urgent maintenance notice,"From: it@office.example
+Subject: Urgent maintenance
+
+Immediate action required. Save your work before shutdown."
+E04,legitimate,Authorized account reset instructions,"From: help@office.example
+Subject: Account support
+
+Verify your account. Confirm your password only in the official internal application."
+E05,legitimate,Expected payroll announcement,"From: hr@office.example
+Subject: Payroll update
+
+Pay slips are available in the employee portal."
+E06,legitimate,Internal developer documentation,"From: dev@office.example
+Subject: Test server documentation
+
+The documentation endpoint is http://192.0.2.10/docs."
+E07,legitimate,Genuine reply routing to external ticket service,"From: support@office.example
+Subject: Ticket received
+Reply-To: tickets@service.example
+
+We have received your support request."
+E08,legitimate,Scheduled training with a normal HTTPS link,"From: training@office.example
+Subject: Workshop
+
+Read the agenda at https://training.example/agenda."
+E09,legitimate,Genuine password policy awareness,"From: security@office.example
+Subject: Security awareness
+
+Never send your OTP or confirm your password in email."
+E10,legitimate,Expected family message,"From: person@family.example
+Subject: Dinner
+
+See you at seven."
+E11,legitimate,Genuine newsletter with tracking redirect,"From: news@publisher.example
+Subject: Monthly digest
+
+Read the issue at https://bit.ly/demo."
+E12,legitimate,Routine successful reported authentication,"From: team@office.example
+Subject: Notes
+Authentication-Results: mx.office.example; spf=pass; dkim=pass; dmarc=pass
+
+Attached are the meeting notes in our shared workspace."
+E13,phishing,Fictional credential theft through an IP URL,"From: support@account-notice.example
+Subject: Urgent account suspended
+Reply-To: contact@different.example
+
+Verify your account. Confirm your password. http://192.0.2.10/login"
+E14,phishing,Fictional brand impersonation,"From: alerts@paypa1.example
+Subject: Account notice
+
+Please sign in to the supplied portal."
+E15,phishing,Fictional deceptive HTML destination,"From: a@origin.example
+Subject: Account notice
+Content-Type: text/html
+
+<a href=""https://portal-check.example/login"">https://paypal.com</a>"
+E16,phishing,Fictional business email compromise payment request,"From: finance@vendor.example
+Subject: Invoice update
+
+Please use the new bank details in our next conversation."
+E17,phishing,Fictional OTP theft,"From: alerts@account-notice.example
+Subject: Urgent
+
+Account suspended. Verify your account. Confirm your password. Send your OTP."
+E18,phishing,Fictional credential theft using short link,"From: a@origin.example
+Subject: Security notice
+
+Verify your account at https://bit.ly/demo. Confirm your password."
+E19,phishing,Fictional conversation hijack without a URL,"From: a@partner.example
+Subject: Re: meeting
+
+Can you send the confidential document to me today?"
+E20,phishing,Fictional malicious sender with reported failures,"From: a@origin.example
+Subject: Notice
+Authentication-Results: mx.example; spf=fail; dkim=fail; dmarc=fail
+
+Please review the request."
+E21,phishing,Fictional fraud with a different reply address,"From: a@origin.example
+Subject: Urgent
+Reply-To: help@other.example
+
+Please reply with your account details."
+E22,phishing,Fictional low-pressure credential harvesting link,"From: a@origin.example
+Subject: Document shared
+
+Review your document at https://shared-portal.example/document."
+E23,phishing,Fictional account recovery scam,"From: a@origin.example
+Subject: Account suspended
+
+Immediate action required. Verify your account. Confirm your password."
+E24,phishing,Fictional social engineering using clear-text IP destination,"From: a@origin.example
+Subject: Shared document
+
+View your document at http://192.0.2.11/document."
+E25,phishing,Fictional deceptive executable filename,"From: qa@origin.example
+Subject: Fictional deceptive executable filename
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=""PHISHIELD-SYNTHETIC-25""
+
+--PHISHIELD-SYNTHETIC-25
+Content-Type: text/plain; charset=""utf-8""
+Content-Transfer-Encoding: 7bit
+
+Please review.
+
+--PHISHIELD-SYNTHETIC-25
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename=""invoice.pdf.exe""
+MIME-Version: 1.0
+
+JVBERi0xLjQKU3ludGhldGljIG1hcmtlciwgbm90IGFuIGV4ZWN1dGFibGUu
+
+--PHISHIELD-SYNTHETIC-25--
+"
+E26,legitimate,Routine PDF attachment,"From: qa@origin.example
+Subject: Routine PDF attachment
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=""PHISHIELD-SYNTHETIC-26""
+
+--PHISHIELD-SYNTHETIC-26
+Content-Type: text/plain; charset=""utf-8""
+Content-Transfer-Encoding: 7bit
+
+Meeting notes.
+
+--PHISHIELD-SYNTHETIC-26
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename=""meeting.pdf""
+MIME-Version: 1.0
+
+JVBERi0xLjQKU3ludGhldGljIGRvY3VtZW50YXRpb24gbWFya2VyLg==
+
+--PHISHIELD-SYNTHETIC-26--
+"
+E27,phishing,Fictional QR credential-harvesting destination,"From: qa@origin.example
+Subject: Fictional QR credential-harvesting destination
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=""PHISHIELD-SYNTHETIC-27""
+
+--PHISHIELD-SYNTHETIC-27
+Content-Type: text/plain; charset=""utf-8""
+Content-Transfer-Encoding: 7bit
+
+Review the account notice.
+
+--PHISHIELD-SYNTHETIC-27
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename=""qr.png""
+MIME-Version: 1.0
+
+iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADEElEQVR4nO2cTY6zOBCGnxojZWmk
+PsB3FLjZnKlvAEfpA0TCy5aM3lnY/KR7MWplhqRDeUGA+BG2qNSfyzHx4zb+9XMGHHLIIYcccsih
+14SstgbGFqxPDZDMrF8PZmbWP2R4Dh0PdZKkCSCZQfw0IIixDQKCJEm30HHDc+g4qKmfqYXuHazT
+3Ij0JuuGT4N4NZHAIOTDh+fQ46HRGqyPGQ3pIumjwfr/5UkOPSXUfLsTrw2jAcSMAYj0HzzJod8F
+RUkDQDcF0U1B0ofZ5j1Iyl+h44bn0NHQaGZmLUCqasN6gqxPDdYzl1DjUcNz6GirsU9lx1UVxE9j
+/JOBeJvrfvI5OXQPRLEL3QRAkIYoLWf527eSpOHJ5+TQPRD1JcOSlCjuQli0wqIydl1cIl4ZqhJR
+2hRU3zkAi7YoZ920is+Tz8mhe6DFLiiziYWGzZlYJQJwHXECaJUD2A7FceiUazBaTEdcVIlLxCtD
+O9+xOJVFC8SMhuJKrmcTriNOANXoc2xDhtRkYG5EajDihHXvb7JOs4mYGx09PIcOh3beQ3Emhrjo
+iNWjqPc8+jwFVK3GLq4AqhFZRUDKxWC41Xh9iO2d33gPNf7Y9RsILhGngUr5FOlSdcTYzgbpok0O
+7O9ptpqo+BVzcujufASsPsPaSpdhMSfuR7w+xNcXX3JVUw03N8+yyItLxFmgTtJu2XNsZzP7I1kP
+QGpKSVW9/B1zcui+DFVYlzj5FniWS9xqnAFa/QhpSUXs0xPsV8jxnOUJoF2dpYGhbpobETMa2yuC
+2cp3xOvS+cnn5ND90GYSrF/iCusB69NFNTn1cfH9GieAys9+KaAMWTA3dO8tQJAVHZHeMjCbr2uc
+BurK4saaqyJo2d21D0Ksf8zwHHpArAFbwHGTxd7q65a0lXuWp4JK8TWzlT1dtfw2A2nd3fXb5uTQ
+D9r3PV0EGfGKdUPGiKwbu95wP+I8UKmAgLqTawINqalByBAz1j9yeA4dBu3WNYCbxOW65lUrLuXr
+GmeATP/e52vzfyZzyCGHHHLIIYcA/gGWRZyDwx71jQAAAABJRU5ErkJggg==
+
+--PHISHIELD-SYNTHETIC-27--
+"
+E28,legitimate,Authorized QR development test with reserved IP,"From: qa@origin.example
+Subject: Authorized QR development test with reserved IP
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=""PHISHIELD-SYNTHETIC-28""
+
+--PHISHIELD-SYNTHETIC-28
+Content-Type: text/plain; charset=""utf-8""
+Content-Transfer-Encoding: 7bit
+
+This is an authorized documentation test.
+
+--PHISHIELD-SYNTHETIC-28
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename=""test-qr.png""
+MIME-Version: 1.0
+
+iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADEElEQVR4nO2cTY6zOBCGnxojZWmk
+PsB3FLjZnKlvAEfpA0TCy5aM3lnY/KR7MWplhqRDeUGA+BG2qNSfyzHx4zb+9XMGHHLIIYcccsih
+14SstgbGFqxPDZDMrF8PZmbWP2R4Dh0PdZKkCSCZQfw0IIixDQKCJEm30HHDc+g4qKmfqYXuHazT
+3Ij0JuuGT4N4NZHAIOTDh+fQ46HRGqyPGQ3pIumjwfr/5UkOPSXUfLsTrw2jAcSMAYj0HzzJod8F
+RUkDQDcF0U1B0ofZ5j1Iyl+h44bn0NHQaGZmLUCqasN6gqxPDdYzl1DjUcNz6GirsU9lx1UVxE9j
+/JOBeJvrfvI5OXQPRLEL3QRAkIYoLWf527eSpOHJ5+TQPRD1JcOSlCjuQli0wqIydl1cIl4ZqhJR
+2hRU3zkAi7YoZ920is+Tz8mhe6DFLiiziYWGzZlYJQJwHXECaJUD2A7FceiUazBaTEdcVIlLxCtD
+O9+xOJVFC8SMhuJKrmcTriNOANXoc2xDhtRkYG5EajDihHXvb7JOs4mYGx09PIcOh3beQ3Emhrjo
+iNWjqPc8+jwFVK3GLq4AqhFZRUDKxWC41Xh9iO2d33gPNf7Y9RsILhGngUr5FOlSdcTYzgbpok0O
+7O9ptpqo+BVzcujufASsPsPaSpdhMSfuR7w+xNcXX3JVUw03N8+yyItLxFmgTtJu2XNsZzP7I1kP
+QGpKSVW9/B1zcui+DFVYlzj5FniWS9xqnAFa/QhpSUXs0xPsV8jxnOUJoF2dpYGhbpobETMa2yuC
+2cp3xOvS+cnn5ND90GYSrF/iCusB69NFNTn1cfH9GieAys9+KaAMWTA3dO8tQJAVHZHeMjCbr2uc
+BurK4saaqyJo2d21D0Ksf8zwHHpArAFbwHGTxd7q65a0lXuWp4JK8TWzlT1dtfw2A2nd3fXb5uTQ
+D9r3PV0EGfGKdUPGiKwbu95wP+I8UKmAgLqTawINqalByBAz1j9yeA4dBu3WNYCbxOW65lUrLuXr
+GmeATP/e52vzfyZzyCGHHHLIIYcA/gGWRZyDwx71jQAAAABJRU5ErkJggg==
+
+--PHISHIELD-SYNTHETIC-28--
+"
