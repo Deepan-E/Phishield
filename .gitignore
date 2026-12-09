@@ -33,3 +33,7 @@ reports/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local mailbox synchronization positions
+gmail_history_*.txt
+gmail_history_*.tmp

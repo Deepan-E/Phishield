@@ -3,7 +3,7 @@ from flask_wtf.csrf import CSRFProtect, CSRFError
 from mysql.connector import Error
 
 from config import SECRET_KEY
-from services import gmail_service
+from services import gmail_service, monitor_service as monitor
 from services.risk_engine import analyze_email
 from services.correlation_indicators import normalize_domain
 from services.campaign_service import list_campaigns, get_campaign_members
@@ -90,17 +90,22 @@ def analyze():
     return redirect(url_for('investigation_detail', investigation_id=investigation_id), code=303)
 
 
+def mailbox_page(error=None, status=200):
+    return render_template('mailbox.html', connected=gmail_service.connected(),
+                           monitor=monitor.snapshot(), error=error), status
+
+
 @app.route('/mailbox')
 def mailbox():
-    return render_template('mailbox.html', connected=gmail_service.connected())
+    return mailbox_page()
 
 
 @app.route('/mailbox/scan', methods=['POST'])
 def mailbox_scan():
     try:
-        stats = gmail_service.scan_inbox()
+        stats = monitor.manual_scan()
     except gmail_service.MailboxError as exc:
-        return render_template('mailbox.html', connected=gmail_service.connected(), error=str(exc)), 400
+        return mailbox_page(str(exc), 400)
     except Error:
         return database_error()
     flash('Scan complete: {imported} imported, {duplicates} already imported, '
@@ -108,10 +113,30 @@ def mailbox_scan():
     return redirect(url_for('mailbox'), code=303)
 
 
+@app.route('/mailbox/action/<action>', methods=['POST'])
+def mailbox_action(action):
+    operations = {'connect': monitor.connect, 'verify': monitor.verify_account,
+                  'start': monitor.start, 'pause': monitor.pause,
+                  'reset': lambda: monitor.manual_scan(reset=True)}
+    if action not in operations:
+        return error_response('Unknown mailbox operation', 404)
+    if action == 'reset' and request.form.get('confirm_reset') != 'yes':
+        return mailbox_page('Confirm the limited new sync baseline first.', 400)
+    try:
+        operations[action]()
+    except gmail_service.MailboxError as exc:
+        return mailbox_page(str(exc), 400)
+    except Error:
+        return database_error()
+    return redirect(url_for('mailbox'), code=303)
+
+
 @app.route('/mailbox/disconnect', methods=['POST'])
 def mailbox_disconnect():
     try:
-        gmail_service.disconnect()
+        monitor.disconnect()
+    except gmail_service.MailboxError as exc:
+        return mailbox_page(str(exc), 400)
     except OSError:
         return error_response('Unable to remove local authorization.', 500)
     flash('Local authorization removed. Revoke PHISHIELD in your Google Account to end access completely.')

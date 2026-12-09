@@ -1,10 +1,13 @@
 # Architecture and database design
 
-PHISHIELD is a modular monolith. All application routes and local services run inside one Flask application. MySQL is a separate local database server, and the browser is the user interface. Only the optional reputation check contacts an external service.
+PHISHIELD is a modular monolith. All application routes and local services run inside one Flask application. MySQL is a separate local database server, and the browser is the user interface. Manual opt-in reputation checks contact VirusTotal; authorized mailbox synchronization contacts Gmail. Mailbox imports never invoke VirusTotal.
 
 ```mermaid
 flowchart TD
     U[User / browser] --> W[Flask: input limits and CSRF]
+    G[Gmail API: OAuth read-only] --> M[Monitor: initial scan or incremental history]
+    M --> P
+    M --> A1[Local visual alerts]
     W --> P[Email parser: text or EML]
     P --> S[Sender analyzer]
     P --> L[URL analyzer]
@@ -23,33 +26,22 @@ flowchart TD
     DB --> D[Dashboard]
     DB --> A[History and review]
     DB --> F[PDF report]
+    DB --> X[Campaign correlation]
 ```
 
 ## Entity relationship diagram
 
+![Complete v2 ER diagram](er_diagram_v2.svg)
+
 ```mermaid
 erDiagram
     INVESTIGATIONS ||--o{ FINDINGS : contains
-    INVESTIGATIONS {
-        int id PK
-        text sender
-        text subject
-        int risk_score
-        varchar risk_level
-        varchar status
-        text notes
-        datetime created_at
-    }
-    FINDINGS {
-        int id PK
-        int investigation_id FK
-        varchar category
-        text reason
-        int weight
-    }
+    INVESTIGATIONS ||--o| CORRELATION_PROFILES : has
+    CORRELATION_PROFILES ||--o{ INVESTIGATION_INDICATORS : contains
+    INVESTIGATIONS ||--o| GMAIL_IMPORTS : imports
 ```
 
-One investigation can contain zero or many findings. Each finding belongs to exactly one investigation. The intended schema uses a foreign key with `ON DELETE CASCADE`, primary keys and CHECK constraints for scores, weights and risk labels. A previously existing database may differ; `CREATE TABLE IF NOT EXISTS` does not migrate old tables. Check with `SHOW CREATE TABLE` if necessary. The review service additionally validates allowed status values and the length of notes.
+Base tables are defined in `schema.sql`; the two migration scripts add three tables. Every foreign key cascades on delete. `gmail_imports.message_key` is unique by primary key and `investigation_id` is also unique. The indicator table uses a composite primary key and a lookup index. Full types, keys and constraints appear in the standalone diagram. This describes the intended schema; verify live definitions if older tables were created differently.
 
 ## Rule weights and interpretation
 
@@ -91,6 +83,12 @@ Content phrase weights are defined in `analyzers/content.py`. Repeated instances
 | GET | `/investigations/<id>` | Saved result |
 | POST | `/investigations/<id>/review` | Update status and notes |
 | GET | `/investigations/<id>/report` | Download PDF |
+
+Additional routes: `GET /campaigns`, `GET /campaigns/members`, `GET /mailbox`, `POST /mailbox/scan`, `POST /mailbox/disconnect`, and `POST /mailbox/action/<action>`. POST actions are CSRF protected.
+
+## Mailbox and correlation workflow
+
+Gmail OAuth uses the desktop loopback flow. The monitor starts only on user request and checks once immediately, then every 60 seconds after completion. A local account-specific history checkpoint advances after successful processing. Account-scoped message keys, investigations, findings and correlation profiles/indicators are saved in a transaction. The initial scan considers ten inbox messages; later scans use paginated history. Campaigns dynamically match distinct fingerprints sharing origin and link hosts with risk at least 30 and investigations within 30 days. See [monitoring](mailbox_monitoring.md) and [correlation](campaign_correlation.md).
 
 ## Deployment boundary
 

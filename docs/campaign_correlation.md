@@ -26,4 +26,4 @@ erDiagram
     }
 ```
 
-The existing database transaction saves the new investigation, findings, profile and indicators together. All domain-filter values are bound SQL parameters. The campaign view is local-only; no new network service is introduced. Gmail synchronization is not implemented in this milestone.
+The existing database transaction saves the new investigation, findings, profile and indicators together. All domain-filter values are bound SQL parameters. The campaign view is local-only; no new network service is introduced. Authorized Gmail synchronization now supplies new investigations to the same correlation engine.

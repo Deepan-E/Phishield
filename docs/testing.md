@@ -6,7 +6,7 @@ Run from the project root with the virtual environment active:
 python -m pytest -q
 ```
 
-The suite covers the offline rules, optional reputation lookup, validation, history, review, analytics, PDF export and security controls. Mocked tests verify application behavior without inserting records into the live database or consuming API quota. They do not substitute for live integration checks.
+The suite covers the offline rules, optional reputation lookup, validation, history, review, analytics, PDF export security controls, campaign correlation, Gmail imports and automatic monitoring. Mocked tests verify application behavior without inserting records into the live database or consuming API quota. They do not substitute for live integration checks.
 
 ## Local release evidence
 
@@ -26,7 +26,14 @@ Record actual results from the local project. Existing successful manual checks 
 | Disconnected network | Offline analysis continues | Verify prior result |
 | Dashboard | Real database statistics | Verify prior result |
 | PDF export | Valid PDF with findings | Verify prior result |
+| Campaign grouping | Two distinct matching suspicious emails grouped; unrelated email excluded | Verify prior result |
+| Gmail authorization and manual scan | Authorized mailbox; read-only import | Verify prior result |
+| Automatic monitoring | New inbox email imported without manual scan | Observed: 1 imported, 1 high risk, 0 skipped, 0 duplicates (user screenshot, 2026-12-09) |
+| Threat alert | High-risk alert shown | Observed in same screenshot |
+| Pause / restart / checkpoint recovery | Expected state and safe resume | Verify tests or mark Not run |
 | Credential and cache tracking | No secrets or Python caches tracked | Pending release check |
+
+The [redacted monitoring screenshot](screenshots/automatic_monitoring.png) documents the successful live monitoring result. It does not establish real-world detection accuracy. Record the actual final pytest total from the local run.
 
 ## Security regression coverage
 

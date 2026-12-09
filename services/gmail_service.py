@@ -1,7 +1,6 @@
-"""Read-only, single-user Gmail import. Never sends message content to VirusTotal."""
+"""Local read-only Gmail integration; never shares mailbox data with VirusTotal."""
 import base64
 import hashlib
-import json
 import os
 from pathlib import Path
 from threading import Lock
@@ -24,30 +23,39 @@ class MailboxError(Exception):
     pass
 
 
+class GmailNotFound(MailboxError):
+    pass
+
+
 def connected():
     return TOKEN_FILE.is_file()
 
 
-def save_token(credentials):
-    PRIVATE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-    temp = TOKEN_FILE.with_suffix('.tmp')
+def private_write(path, text):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temp = path.with_suffix('.tmp')
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w', encoding='utf-8') as file:
-        file.write(credentials.to_json())
-    temp.replace(TOKEN_FILE)
+        file.write(text)
+    temp.replace(path)
+
+
+def save_token(credentials):
+    private_write(TOKEN_FILE, credentials.to_json())
 
 
 def authorize():
     from google_auth_oauthlib.flow import InstalledAppFlow
-    if not CLIENT_FILE.is_file():
-        raise MailboxError('Place gmail_client.json in the private PHISHIELD folder first.')
-    flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_FILE), SCOPES,
-                                                     autogenerate_code_verifier=True)
-    creds = flow.run_local_server(host='127.0.0.1', port=0, open_browser=True,
-                                  timeout_seconds=180, prompt='consent')
-    if set(creds.granted_scopes or creds.scopes or []) != set(SCOPES) or not creds.refresh_token:
-        raise MailboxError('Read-only authorization with a refresh token is required.')
-    save_token(creds)
+    with LOCK:
+        if not CLIENT_FILE.is_file():
+            raise MailboxError('Place gmail_client.json in the private PHISHIELD folder first.')
+        flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_FILE), SCOPES,
+                                                         autogenerate_code_verifier=True)
+        creds = flow.run_local_server(host='127.0.0.1', port=0, open_browser=True,
+                                      timeout_seconds=180, prompt='consent select_account')
+        if set(creds.granted_scopes or creds.scopes or []) != set(SCOPES) or not creds.refresh_token:
+            raise MailboxError('Read-only authorization with a refresh token is required.')
+        save_token(creds)
 
 
 def disconnect():
@@ -57,6 +65,8 @@ def disconnect():
 
 def gmail_get(session, path, **params):
     with session.get(BASE_URL + path, params=params, timeout=15, allow_redirects=False) as response:
+        if response.status_code == 404:
+            raise GmailNotFound('Gmail resource no longer available.')
         if response.status_code != 200:
             raise MailboxError('Gmail request failed. Check authorization, network or API quota.')
         return response.json()
@@ -70,26 +80,30 @@ def already_imported(key):
     return bool(fetch_all('SELECT investigation_id FROM gmail_imports WHERE message_key = %s', (key,)))
 
 
-def scan_messages(session):
-    account = gmail_get(session, '/profile')['emailAddress']
-    messages = gmail_get(session, '/messages', labelIds='INBOX', maxResults=LIMIT).get('messages', [])
+def process_messages(session, account, messages, inbox_only=False):
     stats = dict(imported=0, duplicates=0, skipped=0, high=0)
-    for message in messages[:LIMIT]:
-        mid = message['id']
-        # Gmail message IDs are opaque; restrict characters before constructing paths.
+    seen = set()
+    for message in messages:
+        mid = message.get('id', '')
         if not mid or not mid.isascii() or not mid.isalnum():
             stats['skipped'] += 1
             continue
+        if mid in seen:
+            continue
+        seen.add(mid)
         key = message_key(account, mid)
         if already_imported(key):
             stats['duplicates'] += 1
             continue
         path = '/messages/' + mid
-        info = gmail_get(session, path, format='metadata', fields='sizeEstimate')
-        if info.get('sizeEstimate', MAX_BYTES + 1) > MAX_BYTES:
-            stats['skipped'] += 1
-            continue
         try:
+            info = gmail_get(session, path, format='metadata', fields='sizeEstimate,labelIds')
+            if inbox_only and 'INBOX' not in info.get('labelIds', []):
+                stats['skipped'] += 1
+                continue
+            if info.get('sizeEstimate', MAX_BYTES + 1) > MAX_BYTES:
+                stats['skipped'] += 1
+                continue
             encoded = gmail_get(session, path, format='raw')['raw']
             if len(encoded) > ((MAX_BYTES + 2) // 3) * 4:
                 stats['skipped'] += 1
@@ -99,7 +113,7 @@ def scan_messages(session):
                 stats['skipped'] += 1
                 continue
             result = analyze_email(raw, online=False)
-        except (ValueError, LookupError, TypeError, KeyError):
+        except (GmailNotFound, ValueError, LookupError, TypeError, KeyError):
             stats['skipped'] += 1
             continue
         result['gmail_key'] = key
@@ -109,12 +123,64 @@ def scan_messages(session):
     return stats
 
 
-def scan_inbox():
+def scan_messages(session):
+    """Original bounded manual scan, retained for regression tests."""
+    account = gmail_get(session, '/profile')['emailAddress']
+    messages = gmail_get(session, '/messages', labelIds='INBOX', maxResults=LIMIT).get('messages', [])
+    return process_messages(session, account, messages[:LIMIT])
+
+
+def checkpoint_path(account):
+    key = hashlib.sha256(account.lower().encode()).hexdigest()
+    return PRIVATE_DIR / ('gmail_history_' + key + '.txt')
+
+
+def valid_history(value):
+    if not isinstance(value, str) or not value.isascii() or not value.isdecimal() or len(value) > 30:
+        raise MailboxError('Gmail synchronization position is invalid.')
+    return value
+
+
+def scan_incremental(session, reset=False):
+    profile = gmail_get(session, '/profile')
+    account = profile['emailAddress']
+    path = checkpoint_path(account)
+    initial = reset or not path.exists()
+    if initial:
+        # Capture checkpoint BEFORE listing to avoid losing messages arriving during the initial scan.
+        end = valid_history(profile['historyId'])
+        messages = gmail_get(session, '/messages', labelIds='INBOX', maxResults=LIMIT).get('messages', [])[:LIMIT]
+    else:
+        start = valid_history(path.read_text(encoding='utf-8').strip())
+        messages, page = [], None
+        try:
+            for _ in range(20):
+                params = dict(startHistoryId=start, labelId='INBOX', historyTypes='messageAdded', maxResults=100)
+                if page:
+                    params['pageToken'] = page
+                result = gmail_get(session, '/history', **params)
+                for event in result.get('history', []):
+                    messages.extend(item['message'] for item in event.get('messagesAdded', []))
+                page = result.get('nextPageToken')
+                if not page:
+                    end = valid_history(result['historyId'])
+                    break
+            else:
+                raise MailboxError('Too many pending history pages. Position unchanged. Use Reset sync only if you accept a limited new baseline.')
+        except GmailNotFound as exc:
+            raise MailboxError('Gmail history expired. Reset sync to start from the latest 10 inbox messages; older missed mail will not be recovered.') from exc
+    # Do not advance the checkpoint after a failed database or API operation.
+    stats = process_messages(session, account, messages, inbox_only=True)
+    private_write(path, end)
+    return dict(stats, account=account, initial=initial)
+
+
+def with_gmail(operation):
     if not LOCK.acquire(blocking=False):
         raise MailboxError('A mailbox operation is already running.')
     try:
         if not connected():
-            raise MailboxError('Connect Gmail using gmail_setup.py first.')
+            raise MailboxError('Connect Gmail first.')
         from google.oauth2.credentials import Credentials
         from google.auth.transport.requests import AuthorizedSession
         from google.auth.exceptions import GoogleAuthError
@@ -125,10 +191,18 @@ def scan_inbox():
                 raise MailboxError('Reconnect using the read-only Gmail permission.')
             with AuthorizedSession(creds, refresh_timeout=15) as session:
                 try:
-                    return scan_messages(session)
+                    return operation(session)
                 finally:
                     save_token(creds)
         except (GoogleAuthError, RequestException, ValueError, KeyError, OSError) as exc:
-            raise MailboxError('Mailbox scan unavailable. Check internet or reconnect Gmail.') from exc
+            raise MailboxError('Mailbox operation unavailable. Check internet or reconnect Gmail.') from exc
     finally:
         LOCK.release()
+
+
+def account_profile():
+    return with_gmail(lambda session: gmail_get(session, '/profile')['emailAddress'])
+
+
+def scan_inbox(reset=False):
+    return with_gmail(lambda session: scan_incremental(session, reset=reset))

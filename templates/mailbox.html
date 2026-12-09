@@ -4,28 +4,55 @@
 <section class="intro">
     <p class="eyebrow">MAILBOX SECURITY</p>
     <h1>Mailbox monitoring</h1>
-    <p>Read-only Gmail access and local phishing analysis.</p>
+    <p>Read-only Gmail access and automatic local phishing analysis.</p>
 </section>
-{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+{% if error or monitor.error %}<div class="error" role="alert">{{ error or monitor.error }}</div>{% endif %}
 <section class="panel">
-    <h2>Gmail connection</h2>
+    <div class="result-heading"><h2>Gmail connection</h2>
+    {% if monitor.active %}<span class="risk low">Monitoring active</span>
+    {% elif monitor.busy %}<span class="risk medium">Operation running</span>
+    {% else %}<span class="risk">Paused</span>{% endif %}</div>
     {% if connected %}
     <p class="low">Authorization saved locally</p>
-    <p>Scan up to 10 recent inbox messages. Previously imported messages are skipped.</p>
-    <form action="{{ url_for('mailbox_scan') }}" method="post">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="primary" type="submit">Scan inbox</button>
-    </form>
-    <form action="{{ url_for('mailbox_disconnect') }}" method="post">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="secondary" type="submit">Disconnect locally</button>
-    </form>
-    <p class="hint">To revoke access completely, remove PHISHIELD from your Google Account's third-party connections.</p>
-    {% else %}
-    <p>Gmail not connected.</p>
-    <p>Stop Flask, run <code>python gmail_setup.py</code> in your project terminal, authorize in Google, then restart PHISHIELD.</p>
-    {% endif %}
-    <div class="notice">Manual scan only. Messages larger than 32 KB are skipped. VirusTotal is disabled. Original email content is not saved in full. Only scan a mailbox you are authorized to access.</div>
-    <a class="secondary" href="{{ url_for('history') }}">View investigations</a>
+    <p>Connected account (last verified): <strong>{{ monitor.account or 'Not verified in this session' }}</strong></p>
+    {% else %}<p>Gmail not connected.</p>{% endif %}
+    <div class="action-group">
+        {% if monitor.active %}
+        <form method="post" action="{{ url_for('mailbox_action', action='pause') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">Pause monitoring</button></form>
+        {% elif not monitor.busy %}
+        {% if connected %}
+        <form method="post" action="{{ url_for('mailbox_action', action='start') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary" type="submit">Start monitoring</button></form>
+        <form method="post" action="{{ url_for('mailbox_scan') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">Scan inbox now</button></form>
+        <form method="post" action="{{ url_for('mailbox_action', action='verify') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">Verify account</button></form>
+        <form method="post" action="{{ url_for('mailbox_disconnect') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">Disconnect locally</button></form>
+        {% endif %}
+        <form method="post" action="{{ url_for('mailbox_action', action='connect') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">{{ 'Reconnect / switch Gmail' if connected else 'Connect Gmail' }}</button></form>
+        {% endif %}
+        <a class="secondary" href="{{ url_for('mailbox') }}">Refresh status</a>
+    </div>
+    {% if monitor.busy %}<p class="hint">Operation in progress. For authorization, complete Google's sign-in in the browser.</p>{% endif %}
+    <p class="hint">First scan: latest 10 inbox messages. Later scans: new inbox messages since the last saved position. Checks every 60 seconds after each completed scan.</p>
 </section>
+<div class="metric-grid">
+    <div class="metric"><span>Imported this session</span><strong>{{ monitor.total_imported }}</strong><small>Distinct imported messages</small></div>
+    <div class="metric"><span>High-risk this session</span><strong class="high">{{ monitor.total_high }}</strong><small>Manual review recommended</small></div>
+    <div class="metric"><span>Last scan: skipped</span><strong>{{ monitor.stats.skipped if monitor.stats else 0 }}</strong><small>Unavailable or unsupported</small></div>
+    <div class="metric"><span>Last scan: duplicates</span><strong>{{ monitor.stats.duplicates if monitor.stats else 0 }}</strong><small>Already imported</small></div>
+</div>
+<section class="panel">
+    <h2>Monitoring activity</h2>
+    <p>Last successful scan: {{ monitor.last_scan or 'Not scanned in this session' }}</p>
+    {% if monitor.stats %}<p>Last scan: {{ monitor.stats.imported }} imported, {{ monitor.stats.duplicates }} already imported, {{ monitor.stats.skipped }} skipped, {{ monitor.stats.high }} high risk.</p>{% endif %}
+    {% if monitor.total_high %}<div class="notice"><strong class="high">Threat alert:</strong> {{ monitor.total_high }} new high-risk investigation(s) this session. Review the saved evidence.</div>{% endif %}
+    <div class="action-group"><a class="secondary" href="{{ url_for('history', risk='High') }}">Review high-risk investigations</a><a class="secondary" href="{{ url_for('campaigns') }}">Threat campaigns</a></div>
+    <p class="hint">Monitoring pauses on errors or application shutdown. Closing this browser tab does not stop the Python process.</p>
+</section>
+{% if connected and not monitor.active and not monitor.busy %}
+<section class="panel"><h2>Sync recovery</h2><p class="hint">Use only when history has expired. Reset starts from the latest 10 inbox messages and may miss older mail.</p>
+<form method="post" action="{{ url_for('mailbox_action', action='reset') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label class="checkbox-row"><input type="checkbox" name="confirm_reset" value="yes" required> I accept the limited new baseline.</label>
+<button class="secondary" type="submit">Reset sync</button></form></section>{% endif %}
+<div class="notice">Messages over 32 KB are skipped. VirusTotal is disabled for mailbox scans. Disconnect locally removes the token; revoke access in your Google Account for complete revocation.</div>
+{% if monitor.active or monitor.busy %}<script src="{{ url_for('static', filename='js/mailbox.js') }}" defer></script>{% endif %}
 {% endblock %}

@@ -1,8 +1,8 @@
 # PHISHIELD
 
-**Hybrid Email Phishing Analysis and Investigation System**
+**v2.0 — Automated Email Threat Detection & Campaign Correlation System**
 
-PHISHIELD is a local, offline-first email investigation platform that identifies suspicious email characteristics using explainable rules. An optional VirusTotal domain reputation lookup enriches the results. It is an educational cybersecurity project, not a production email gateway or a guarantee that an email is safe.
+PHISHIELD is a local, offline-first email investigation platform that identifies suspicious email characteristics using explainable rules. An optional VirusTotal domain reputation lookup enriches manual investigations. Authorized Gmail inbox monitoring analyzes new messages locally and surfaces high-risk alerts. It is an educational cybersecurity project, not a production email gateway or a guarantee that an email is safe.
 
 ## Features
 
@@ -15,6 +15,10 @@ PHISHIELD is a local, offline-first email investigation platform that identifies
 - Search and filter stored investigations; record review status and notes.
 - View database-driven analytics and export individual PDF reports.
 
+- Correlate suspicious investigations using matching origin domains and link hostnames, with distinct SHA-256 message fingerprints.
+- Connect Gmail with read-only OAuth 2.0; scan manually or monitor automatically every 60 seconds after each completed scan.
+- Use incremental Gmail history checkpoints and account-scoped message keys to avoid duplicate imports.
+
 ## Interface
 
 ![Email analysis](docs/screenshots/homepage.png)
@@ -25,13 +29,23 @@ PHISHIELD is a local, offline-first email investigation platform that identifies
 
 ![Security dashboard](docs/screenshots/dashboard.png)
 
+![Campaign correlation](docs/screenshots/campaign_correlation.png)
+
+![Automatic mailbox monitoring](docs/screenshots/automatic_monitoring.png)
+
+## Database ER diagram
+
+![PHISHIELD v2 ER diagram](docs/er_diagram_v2.svg)
+
 ## Architecture and technology
 
-A modular monolith using Python, Flask, Jinja2, HTML/CSS, local SVG charts, MySQL Community Edition, MySQL Connector/Python, python-dotenv, Flask-WTF, ReportLab and pytest. No ORM, machine learning, paid service or cloud infrastructure is required for the local demonstration.
+A modular monolith using Python, Flask, Jinja2, HTML/CSS, local SVG charts, MySQL Community Edition, MySQL Connector/Python, python-dotenv, Flask-WTF, ReportLab, google-auth-oauthlib, requests and pytest. No ORM, machine learning, paid service or cloud infrastructure is required for the local demonstration.
 
 ```mermaid
 flowchart TD
     A[Browser: email text or EML] --> B[Flask routes and validation]
+    M[Gmail API: read-only OAuth] --> N[Mailbox monitor and incremental sync]
+    N --> C
     B --> C[Email parser]
     C --> D[Sender, URL, content and header analyzers]
     C --> E[Optional VirusTotal domain lookup]
@@ -41,6 +55,8 @@ flowchart TD
     G --> H[(MySQL via Connector/Python)]
     H --> I[History and incident review]
     H --> J[Dashboard and PDF reports]
+    H --> K[Campaign correlation]
+    N --> T[Local threat alerts]
 ```
 
 See [architecture and database design](docs/architecture.md) for details.
@@ -64,7 +80,7 @@ Prerequisites: Python, Git, MySQL Server 8.0+ (Community Edition) and a local ad
    python -c "import secrets; print(secrets.token_hex(16))"
    ```
 
-4. Open an administrative MySQL connection using your original MySQL password. Execute the complete `schema.sql` file to create the database and tables. Then execute the following statements, replacing BOTH occurrences of `YOUR_NEW_APP_PASSWORD` with the generated password from step 3. Use a fresh local installation/account; if these accounts already exist, reuse or deliberately update their credentials rather than recreating them.
+4. Open an administrative MySQL connection using your original MySQL password. Execute `schema.sql`, then `migrations/002_campaign_correlation.sql` and `migrations/003_gmail_imports.sql` in that order to create all five tables. For an existing v1 database, apply only missing migrations; do not recreate or delete existing data. Then execute the following statements, replacing BOTH occurrences of `YOUR_NEW_APP_PASSWORD` with the generated password from step 3. Use a fresh local installation/account; if these accounts already exist, reuse or deliberately update their credentials rather than recreating them.
 
    ```sql
    CREATE USER 'phishield_app'@'localhost' IDENTIFIED BY 'YOUR_NEW_APP_PASSWORD';
@@ -100,6 +116,10 @@ Prerequisites: Python, Git, MySQL Server 8.0+ (Community Edition) and a local ad
 
 7. Open http://127.0.0.1:5000 in a browser. Use only synthetic or authorized email content.
 
+## Optional Gmail setup
+
+Enable the Gmail API in your own Google Cloud project, configure the OAuth audience (add your test Gmail account if in Testing mode), and create a **Desktop app** OAuth client. Store the downloaded JSON as `%LOCALAPPDATA%/PHISHIELD/gmail_client.json` outside the repository. Start Flask and use **Mailbox monitoring → Connect Gmail**, then authorize only `gmail.readonly`. Start monitoring or scan manually. No Gmail password is collected by PHISHIELD. See [mailbox monitoring](docs/mailbox_monitoring.md) and [campaign correlation](docs/campaign_correlation.md).
+
 ## Risk scoring
 
 | Score | Level |
@@ -118,6 +138,7 @@ The score is the sum of rule weights capped at 100. Zero-weight observations exp
 - No automatic navigation to email links or execution of attachments.
 - The complete original email is not persisted; sender, subject, findings and review notes can still contain sensitive information.
 - Online mode is opt-in and shares only one eligible link hostname (not the entire email or URL path) with VirusTotal. Hostnames can themselves be sensitive. Enable only with authorization.
+- Gmail tokens and history checkpoints remain outside Git; OAuth credentials are protected by local OS permissions, not separately encrypted. VirusTotal is disabled for mailbox scans.
 - Localhost-only development server; no multi-user authentication or production deployment hardening.
 
 ## Testing
@@ -132,6 +153,8 @@ The automated tests use synthetic emails and mocked database/provider operations
 
 The brand list is small, the rule weights are not calibrated on a labeled dataset, and legitimate emails can trigger warnings. Authentication headers are reported observations, not independently verified cryptographic results. Only selected message body parts and one eligible hostname are checked; attachments, redirect chains, destination pages and all possible phishing techniques are not analyzed. VirusTotal availability and quota are external dependencies. The optional free public API is not intended for commercial use. No production security or detection-accuracy claim is made.
 
+Monitoring requires the local Python process, MySQL and internet access. Initial scan is limited to 10 inbox messages; subsequent scans use Gmail history. Messages above 32 KiB and messages outside Inbox are skipped. Expired checkpoints require an explicit limited reset. Campaign matches are candidates, not confirmed attacks; older v1 investigations lack indicators. No automatic deletion, blocking, external alerts or mailbox-specific access separation is implemented.
+
 ## Project structure
 
 ```text
@@ -139,7 +162,9 @@ PHISHIELD/
   app.py                 # Flask routes
   config.py              # Local configuration
   db.py                  # Reusable SQL connection/transactions
-  schema.sql             # Database schema
+  schema.sql             # Base database schema
+  migrations/            # Campaign and Gmail schema extensions
+  gmail_setup.py         # Optional terminal OAuth setup
   analyzers/             # Sender, URL, content and header rules
   services/              # Parser, scoring, storage, analytics, PDF and reputation
   templates/             # Jinja2 pages
