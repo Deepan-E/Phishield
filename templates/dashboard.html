@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}Security Dashboard | PHISHIELD{% endblock %}
+{% block content %}
+{% set s = data.summary %}
+<section class="intro heading-row">
+    <div><p class="eyebrow">SECURITY ANALYTICS</p><h1>Security overview</h1><p>Monitor saved email investigations and review activity.</p></div>
+    <a class="primary" href="{{ url_for('home') }}">+ New investigation</a>
+</section>
+<div class="metric-grid">
+    <article class="metric"><span>Total investigations</span><strong>{{ s.total }}</strong><small>All saved analyses</small></article>
+    <article class="metric"><span>High risk</span><strong class="high">{{ s.high }}</strong><small>Scores 70–100</small></article>
+    <article class="metric"><span>Awaiting review</span><strong>{{ s.pending + s.in_review }}</strong><small>Pending + In Review</small></article>
+    <article class="metric"><span>Average risk score</span><strong>{{ s.average if s.average is not none else '—' }}{% if s.average is not none %}<small>/100</small>{% endif %}</strong><small>Rule-based scores</small></article>
+</div>
+<div class="analytics-grid">
+    <section class="panel">
+        <h2>Investigation activity</h2><p class="hint">Last 7 calendar days · database time</p>
+        <div class="activity-chart" aria-label="Daily investigation counts">
+            <svg viewBox="0 0 420 168" role="img" aria-label="Investigation counts by date">
+                {% for y in [24, 60, 96, 132] %}<line x1="8" y1="{{ y }}" x2="412" y2="{{ y }}" class="chart-grid"/>{% endfor %}
+                {% for item in data.activity %}
+                    {% set h = (item.total / data.activity_max * 108)|round(1) %}
+                    {% set x = 15 + loop.index0 * 59 %}
+                    <rect x="{{ x }}" y="{{ 132 - h }}" width="30" height="{{ h }}" rx="4" class="chart-bar"/>
+                    <text x="{{ x+15 }}" y="{{ 125 - h }}" class="chart-number" text-anchor="middle">{{ item.total }}</text>
+                    <text x="{{ x+15 }}" y="153" class="chart-label" text-anchor="middle">{{ item.label }}</text>
+                {% endfor %}
+            </svg>
+        </div>
+    </section>
+    <section class="panel">
+        <h2>Risk distribution</h2><p class="hint">All saved investigations</p>
+        <div class="distribution">
+            <div class="donut">
+                <svg viewBox="0 0 120 120" role="img" aria-label="Risk distribution">
+                    <circle cx="60" cy="60" r="43" class="donut-track"/>
+                    {% if s.total %}
+                    {% set parts = [('high', s.high, 0), ('medium', s.medium, s.high), ('low', s.low, s.high+s.medium)] %}
+                    {% for color, count, offset in parts %}{% if count %}
+                    <circle cx="60" cy="60" r="43" pathLength="100" stroke-dasharray="{{ count / s.total * 100 }} {{ 100 - count / s.total * 100 }}" stroke-dashoffset="{{ -offset / s.total * 100 }}" transform="rotate(-90 60 60)" class="donut-segment {{ color }}"/>
+                    {% endif %}{% endfor %}{% endif %}
+                    <text x="60" y="59" class="donut-total" text-anchor="middle">{{ s.total }}</text><text x="60" y="74" class="chart-label" text-anchor="middle">Total</text>
+                </svg>
+            </div>
+            <div class="risk-legend">
+                {% for label, count in [('High',s.high),('Medium',s.medium),('Low',s.low)] %}
+                <div><span class="{{ label|lower }}">● {{ label }}</span><strong>{{ count }}</strong></div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    <section class="panel">
+        <h2>Detected indicators</h2><p class="hint">Positive-weight findings only · all investigations</p>
+        {% for item in data.categories %}
+        <div class="indicator-row"><div><span>{{ item.category }}</span><strong>{{ item.total }}</strong></div><progress value="{{ item.total }}" max="{{ data.category_max }}"></progress></div>
+        {% else %}<p class="empty">No weighted findings recorded yet.</p>{% endfor %}
+    </section>
+    <section class="panel">
+        <h2>Review status</h2><p class="hint">Investigation workflow</p>
+        {% for label, count in [('Pending',s.pending),('In Review',s.in_review),('Resolved',s.resolved)] %}
+        <div class="indicator-row"><div><span>{{ label }}</span><strong>{{ count }}</strong></div><progress value="{{ count }}" max="{{ s.total or 1 }}"></progress></div>
+        {% endfor %}
+    </section>
+</div>
+<section class="panel">
+    <div class="heading-row"><h2>Recent investigations</h2><a class="secondary-button compact" href="{{ url_for('history') }}">View history</a></div>
+    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Sender / Subject</th><th>Risk</th><th>Score</th><th>Status</th><th>Report</th></tr></thead><tbody>
+    {% for row in data.recent %}
+    <tr><td><a class="secondary-button compact" href="{{ url_for('investigation_detail', investigation_id=row.id) }}">#{{ row.id }}</a></td><td class="email-cell"><strong>{{ row.subject or 'No subject' }}</strong><span>{{ row.sender or 'Unavailable' }}</span></td><td><span class="risk {{ row.risk_level|lower }}">{{ row.risk_level }}</span></td><td>{{ row.risk_score }}/100</td><td>{{ row.status }}</td><td><a class="secondary-button compact" href="{{ url_for('investigation_report', investigation_id=row.id) }}">PDF</a></td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No investigations saved yet.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+<p class="hint">Counts describe investigations, not unique emails or confirmed attacks. Risk scores reflect the rules used when each investigation was saved.</p>
+{% endblock %}

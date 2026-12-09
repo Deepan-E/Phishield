@@ -1,9 +1,11 @@
-from flask import Flask, request, jsonify, render_template, redirect, url_for, flash
+from flask import Flask, request, jsonify, render_template, redirect, url_for, flash, send_file
 from flask_wtf.csrf import CSRFProtect, CSRFError
 from mysql.connector import Error
 
 from config import SECRET_KEY
 from services.risk_engine import analyze_email
+from services.dashboard_service import get_dashboard
+from services.report_generator import generate_report
 from services.investigation_service import (
     save_investigation, list_investigations, get_investigation,
     update_investigation, RISK_LEVELS, STATUSES
@@ -82,6 +84,27 @@ def analyze():
     if request.is_json:
         return jsonify(result), 201
     return redirect(url_for('investigation_detail', investigation_id=investigation_id), code=303)
+
+
+@app.route('/dashboard')
+def dashboard():
+    try:
+        data = get_dashboard()
+    except Error:
+        return database_error()
+    return render_template('dashboard.html', data=data)
+
+
+@app.route('/investigations/<int:investigation_id>/report')
+def investigation_report(investigation_id):
+    try:
+        record = get_investigation(investigation_id)
+    except Error:
+        return database_error()
+    if record is None:
+        return error_response('Investigation not found', 404)
+    return send_file(generate_report(record), mimetype='application/pdf',
+                     as_attachment=True, download_name=f'PHISHIELD-investigation-{investigation_id}.pdf')
 
 
 @app.route('/investigations')

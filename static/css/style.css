@@ -2,7 +2,7 @@
     color-scheme: dark;
     --background: #090909; --panel: #101010; --secondary: #191919;
     --border: #292929; --text: #ededed; --muted: #a3a3a3;
-    --high: #f87171; --medium: #fbbf24; --low: #4ade80;
+    --high: #ff3030; --medium: #ffae00; --low: #00e676;
 }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--background); color: var(--text); line-height: 1.55; }
@@ -80,8 +80,8 @@ progress::-moz-progress-bar { background: currentColor; }
 .category { color: #ddd; background: #262626; padding: 3px 8px; border-radius: 4px; font-size: 11px; }
 .weight { color: var(--medium); background: #2a2213; border-radius: 5px; padding: 4px 8px; font-size: 12px; flex-shrink: 0; }
 .notice, .error, .success { margin: 15px 0; padding: 13px 15px; border: 1px solid #333; background: #191919; border-radius: 7px; font-size: 13px; }
-.error { border-color: #662626; background: #241313; color: #fca5a5; }
-.success { border-color: #24432d; background: #14251a; color: #86efac; }
+.error { border-color: #662626; background: #241313; color: #ff3030; }
+.success { border-color: #24432d; background: #14251a; color: #00e676; }
 footer { padding: 18px 28px; text-align: center; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); }
 @media (max-width: 1100px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .detail-grid { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .shell { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; padding: 14px; } .brand { margin-bottom: 10px; } .sidebar nav { display: flex; flex-wrap: wrap; gap: 6px; } .sidebar-foot, .nav-label { display: none; } .container, .topbar { padding: 16px; } .panel { padding: 15px; } .details, .filters { grid-template-columns: 1fr; } }
@@ -92,3 +92,35 @@ footer { padding: 18px 28px; text-align: center; font-size: 12px; color: var(--m
 .checkbox-row { display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer; }
 .checkbox-row input[type="checkbox"] { width: 17px; height: 17px; margin: 0; padding: 0; flex-shrink: 0; accent-color: #ededed; cursor: pointer; }
 .checkbox-hint { margin: 6px 0 0 27px; font-size: 12px; color: var(--muted); }
+
+/* Security analytics: entirely local, no chart scripts or CDN. */
+.action-group { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.metric-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:20px; }
+.metric { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:20px; min-width:0; }
+.metric > span, .metric > small { display:block; color:var(--muted); font-size:12px; }
+.metric > strong { display:block; font-size:32px; letter-spacing:-1px; margin:8px 0 4px; font-weight:700; }
+.metric strong small { font-size:15px; color:var(--muted); letter-spacing:0; margin-left:4px; }
+.analytics-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:18px; }
+.analytics-grid .panel { margin:0 0 2px; }
+.analytics-grid { margin-bottom:20px; }
+.analytics-grid h2 { margin-bottom:4px; }
+.analytics-grid .hint { margin:0 0 14px; }
+.activity-chart svg { display:block; width:100%; max-height:235px; }
+.chart-grid { stroke:#292929; stroke-width:1; }
+.chart-bar { fill:#d4d4d4; }
+.chart-number { fill:#ededed; font-size:11px; font-weight:600; }
+.chart-label { fill:#a3a3a3; font-size:9px; }
+.distribution { display:flex; align-items:center; gap:18px; min-height:166px; }
+.donut { flex:0 1 165px; min-width:100px; }
+.donut svg { width:100%; display:block; }
+.donut-track,.donut-segment { fill:none; stroke-width:12; }
+.donut-track { stroke:#292929; }
+.donut-segment { stroke:currentColor; }
+.donut-total { fill:#ededed; font-size:23px; font-weight:700; }
+.risk-legend { flex:1; min-width:80px; }
+.risk-legend > div,.indicator-row > div { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:13px; }
+.risk-legend > div { padding:8px 0; border-bottom:1px solid var(--border); }
+.indicator-row { margin:10px 0; }
+.indicator-row progress { height:6px; margin-top:5px; color:#a3a3a3; }
+@media(max-width:1100px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.analytics-grid{grid-template-columns:1fr;}}
+@media(max-width:480px){.metric-grid{grid-template-columns:1fr;}.distribution{gap:10px;}.metric>strong{font-size:28px;}}

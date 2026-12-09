@@ -3,7 +3,10 @@
 {% block content %}
 <section class="intro heading-row">
     <div><p class="eyebrow">INVESTIGATION #{{ record.id }}</p><h1>Analysis results</h1><p>Saved evidence and review details.</p></div>
-    <a class="secondary-button" href="{{ url_for('history') }}">Back to history</a>
+    <div class="action-group">
+        <a class="secondary-button" href="{{ url_for('history') }}">Back to history</a>
+        <a class="primary" href="{{ url_for('investigation_report', investigation_id=record.id) }}">Download PDF</a>
+    </div>
 </section>
 <div class="detail-grid">
     <section class="panel">
