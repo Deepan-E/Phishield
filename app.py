@@ -3,7 +3,9 @@ from flask_wtf.csrf import CSRFProtect, CSRFError
 from mysql.connector import Error
 
 from config import SECRET_KEY
-from services import gmail_service, monitor_service as monitor
+from services import feedback_service as feedback, gmail_service
+from services import hunt_service as hunt, monitor_service as monitor
+from services.hunt_indicators import TYPES as HUNT_TYPES
 from services.risk_engine import analyze_email
 from services.correlation_indicators import normalize_domain
 from services.campaign_service import list_campaigns, get_campaign_members
@@ -51,7 +53,10 @@ def analyze():
     def invalid(message):
         if request.is_json:
             return jsonify(error=message), 400
-        return render_template('index.html', error=message), 400
+        return render_template('index.html', error=message,
+                               pasted=request.form.get('email', '')[:MAX_TEXT_LENGTH],
+                               use_online=request.form.get('online') == 'yes',
+                               upload_attempted=bool(request.files.get('email_file'))), 400
 
     if request.is_json:
         data = request.get_json(silent=True)
@@ -85,7 +90,9 @@ def analyze():
         investigation_id = save_investigation(result)
     except Error:
         return database_error()
-    result.pop('correlation', None)  # Internal fingerprint and indicators stay local.
+    # Internal fingerprints and indicators stay local.
+    result.pop('correlation', None)
+    result.pop('hunt_indicators', None)
     result['investigation_id'] = investigation_id
     if request.is_json:
         return jsonify(result), 201
@@ -262,12 +269,18 @@ def history():
 @app.route('/investigations/<int:investigation_id>')
 def investigation_detail(investigation_id):
     try:
-        record = get_investigation(investigation_id)
+        page = page_number(request.args.get('verdict_page', '1'))
+    except ValueError:
+        return error_response('Invalid verdict history page')
+    try:
+        record = (get_investigation(investigation_id, verdict_page=page) if page > 1
+                  else get_investigation(investigation_id))
     except Error:
         return database_error()
     if record is None:
         return error_response('Investigation not found', 404)
-    return render_template('detail.html', record=record, statuses=STATUSES)
+    return render_template('detail.html', record=record, statuses=STATUSES, verdict_page=page,
+                           verdicts=feedback.VERDICTS, outcome=feedback.outcome)
 
 
 @app.route('/investigations/<int:investigation_id>/review', methods=['POST'])
@@ -283,6 +296,74 @@ def review_investigation(investigation_id):
     if not updated:
         return error_response('Investigation not found', 404)
     flash('Investigation review saved.')
+    return redirect(url_for('investigation_detail', investigation_id=investigation_id), code=303)
+
+
+def page_number(value):
+    try:
+        page = int(value)
+    except ValueError:
+        raise ValueError('Invalid page number') from None
+    if not 1 <= page <= 10000:
+        raise ValueError('Invalid page number')
+    return page
+
+
+@app.post('/investigations/<int:investigation_id>/verdict')
+def record_verdict(investigation_id):
+    try:
+        saved = feedback.save_verdict(investigation_id, request.form.get('verdict', ''),
+                                      request.form.get('reasoning', ''))
+    except ValueError as error:
+        return error_response(str(error))
+    except Error:
+        return database_error()
+    if not saved:
+        return error_response('Investigation not found', 404)
+    flash('Investigator verdict saved.')
+    return redirect(url_for('investigation_detail', investigation_id=investigation_id,
+                            _anchor='investigator-verdict'), code=303)
+
+
+@app.get('/feedback')
+def feedback_dashboard():
+    try:
+        page = page_number(request.args.get('page', '1'))
+        data = feedback.summarize_feedback(page)
+    except ValueError:
+        return error_response('Invalid feedback page')
+    except Error:
+        return database_error()
+    return render_template('feedback.html', data=data, page=page,
+                           verdicts=feedback.VERDICTS, outcome=feedback.outcome)
+
+
+@app.route('/hunt', methods=['GET', 'POST'])
+def threat_hunt():
+    result, kind, value, page = None, 'sender_address', '', 1
+    if request.method == 'POST':
+        kind = request.form.get('kind', '')
+        value = request.form.get('value', '')
+        try:
+            page = page_number(request.form.get('page', '1'))
+            result = hunt.search(kind, value, page)
+        except ValueError as error:
+            return error_response(str(error))
+        except Error:
+            return database_error()
+    return render_template('hunt.html', types=HUNT_TYPES, result=result, kind=kind,
+                           value=value, page=page)
+
+
+@app.post('/investigations/<int:investigation_id>/reopen')
+def reopen_investigation(investigation_id):
+    try:
+        exists = hunt.reopen(investigation_id)
+    except Error:
+        return database_error()
+    if not exists:
+        return error_response('Investigation not found', 404)
+    flash('Investigation is open for review.')
     return redirect(url_for('investigation_detail', investigation_id=investigation_id), code=303)
 
 

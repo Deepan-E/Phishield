@@ -4,6 +4,7 @@ from email.parser import Parser, BytesParser
 from email.utils import parseaddr
 from html.parser import HTMLParser
 
+NON_VISIBLE = frozenset({'script', 'style', 'template', 'head'})
 URL_PATTERN = re.compile(r'https?://[^\s<>"\']+', re.I)
 
 
@@ -13,20 +14,34 @@ class EmailHTML(HTMLParser):
         self.links = []
         self.text = []
         self.current = None
+        self.hidden = []
+        self.unlinked = []
 
     def handle_starttag(self, tag, attrs):
+        if tag in NON_VISIBLE:
+            self.hidden.append(tag)
+        if self.hidden:
+            return
         if tag == 'a':
             self.current = {'target': dict(attrs).get('href') or '', 'label': ''}
             self.links.append(self.current)
 
     def handle_endtag(self, tag):
+        if self.hidden:
+            if tag == self.hidden[-1]:
+                self.hidden.pop()
+            return
         if tag == 'a':
             self.current = None
 
     def handle_data(self, data):
+        if self.hidden:
+            return
         self.text.append(data)
         if self.current is not None:
             self.current['label'] += data
+        else:
+            self.unlinked.append(data)
 
 
 def extract_urls(text):
@@ -49,9 +64,7 @@ def parse_email(raw_email):
     visible = ' '.join(parsed.text)
     targets = [link['target'].strip() for link in parsed.links
                if link['target'].strip().lower().startswith(('http://', 'https://'))]
-    urls = targets + extract_urls(plain_text)
-    if not targets and not plain_text:
-        urls += extract_urls(visible)
+    urls = targets + extract_urls(plain_text) + extract_urls(' '.join(parsed.unlinked))
     return {
         'sender': parseaddr(str(message.get('From', '')))[1],
         'reply_to': parseaddr(str(message.get('Reply-To', '')))[1],

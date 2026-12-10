@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Threat hunting | PHISHIELD{% endblock %}
+{% block content %}
+<section class="intro"><h1>Threat hunting</h1>
+    <p>Find exact indicator matches in saved investigations across all risk levels.</p>
+</section>
+<section class="panel">
+    <form id="hunt-form" class="filters hunt-filters filter-surface" method="post" action="{{ url_for('threat_hunt') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div><label for="kind">Indicator type</label>
+            <select id="kind" name="kind">
+                {% for key, label in types.items() %}<option value="{{ key }}"{% if key == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select></div>
+        <div><label for="value">Indicator value</label>
+            <input id="value" name="value" value="{{ value }}" maxlength="512" required></div>
+        <button class="primary" type="submit">Search</button>
+    </form>
+    <details><summary>Search coverage</summary>
+        <p class="hint">V3 retained sender addresses, selected campaign domains, some QR hosts, and SHA-256 values for inspected attachments. Use the legacy origin option for the combined sender and Reply-To evidence. New investigations retain distinct Reply-To domains and up to 100 link hosts. Searches use saved evidence and its inspection limits. A match alone gives no phishing verdict.</p>
+    </details>
+</section>
+{% if result %}
+<section class="panel">
+    <h2>{{ result.total }} matching investigation{{ '' if result.total == 1 else 's' }}</h2>
+    <p>{{ result.kind }} &middot; <strong>{{ result.value }}</strong></p>
+    {% if result.distribution %}
+    <div class="details hunt-distribution">
+        {% for group in result.distribution %}
+        <div><strong class="{{ group.risk_level|lower }}">{{ group.risk_level }} risk &middot; {{ group.total }}</strong>
+            <progress class="{{ group.risk_level|lower }}" value="{{ group.total }}" max="{{ result.total }}" aria-label="{{ group.risk_level }} risk share"></progress>
+            <span>{{ group.first_seen }} to {{ group.last_seen }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if result.rows %}
+    <div class="table-wrap"><table>
+        <thead><tr><th>Investigation</th><th>Date</th><th>Original risk</th><th>Matched evidence</th><th>Campaign</th><th>Review</th></tr></thead>
+        <tbody>{% for row in result.rows %}
+        <tr><td><a href="{{ url_for('investigation_detail', investigation_id=row.id) }}">{{ row.subject or ('Investigation #' ~ row.id) }}</a>
+                {% if row.sender %}<br><span class="hint">{{ row.sender }}</span>{% endif %}</td>
+            <td>{{ row.created_at }}</td>
+            <td><span class="risk {{ row.risk_level|lower }}">{{ row.risk_score }} &middot; {{ row.risk_level }}</span></td>
+            <td>{{ row.evidence }}</td>
+            <td>{% if row.campaign %}<a href="{{ url_for('campaign_graph', group=row.campaign) }}">View campaign</a>{% else %}&mdash;{% endif %}</td>
+            <td>{% if row.status == 'Resolved' %}
+                <form method="post" action="{{ url_for('reopen_investigation', investigation_id=row.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="secondary-button">Reopen</button>
+                </form>
+                {% else %}{{ row.status }}{% endif %}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    <div class="action-group">
+        {% if page > 1 %}<button class="secondary-button" form="hunt-form" name="page" value="{{ page-1 }}">Previous</button>{% endif %}
+        {% if result.has_next %}<button class="secondary-button" form="hunt-form" name="page" value="{{ page+1 }}">Next</button>{% endif %}
+    </div>
+</section>
+{% endif %}
+{% endblock %}

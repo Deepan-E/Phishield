@@ -1,0 +1,35 @@
+<section class="panel" id="investigator-verdict">
+    <h2>Investigator verdict</h2>
+    <form method="post" action="{{ url_for('record_verdict', investigation_id=record.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="verdict">Classification</label>
+        <select id="verdict" name="verdict" required>
+            <option value="">Choose a verdict</option>
+            {% for key, label in verdicts.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+        <label for="reasoning">Reasoning (optional)</label>
+        <textarea id="reasoning" class="notes" name="reasoning" maxlength="2000"></textarea>
+        <button class="primary full" type="submit">Save verdict</button>
+    </form>
+    {% if record.verdicts %}
+    <details class="all-findings" open>
+        <summary>Verdict history</summary>
+        {% for entry in record.verdicts %}
+        <article class="finding">
+            <div><strong>{{ verdicts[entry.verdict] }}</strong>
+                <p>{{ outcome(entry.verdict, record.risk_score) }} &middot; {{ entry.created_at }}</p>
+                {% if entry.reasoning %}<p>{{ entry.reasoning }}</p>{% endif %}
+            </div>
+        </article>
+        {% endfor %}
+        <div class="action-group">
+            {% if verdict_page > 1 %}
+            <a href="{{ url_for('investigation_detail', investigation_id=record.id, verdict_page=verdict_page-1, _anchor='investigator-verdict') }}">Newer verdicts</a>
+            {% endif %}
+            {% if record.more_verdicts %}
+            <a href="{{ url_for('investigation_detail', investigation_id=record.id, verdict_page=verdict_page+1, _anchor='investigator-verdict') }}">Older verdicts</a>
+            {% endif %}
+        </div>
+    </details>
+    {% endif %}
+</section>

@@ -1,9 +1,11 @@
+import re
+
+
 def analyze_content(email):
     findings = []
 
-    text = (
-        email["subject"] + " " + email["body"]
-    ).lower()
+    texts = (" ".join(email[key].lower().split()) for key in ("subject", "body"))
+    subject, body = texts
 
     rules = {
         "urgent": 10,
@@ -18,7 +20,8 @@ def analyze_content(email):
     }
 
     for phrase, weight in rules.items():
-        if phrase in text:
+        pattern = rf"(?<!\w){re.escape(phrase)}(?!\w)"
+        if re.search(pattern, subject) or re.search(pattern, body):
             findings.append({
                 "category": "Content",
                 "reason": f"Suspicious phrase: {phrase}",

@@ -1,0 +1,21 @@
+digraph PHISHIELD {
+    graph [rankdir=LR, bgcolor="#151515", pad=0.3, nodesep=0.35, ranksep=0.9,
+           labelloc=t, label="PHISHIELD · V4 milestone 1 data model", fontcolor=white];
+    node [shape=record, style=filled, fillcolor="#242424", color="#727272", fontcolor=white, fontname="Helvetica"];
+    edge [color="#ffae00", fontcolor=white, fontname="Helvetica", fontsize=10];
+
+    investigations [label="{investigations|PK id|sender, subject|risk_score, risk_level|status, notes, created_at}"];
+    findings [label="{findings|PK id|FK investigation_id|category, reason, weight}"];
+    profiles [label="{correlation_profiles|PK/FK investigation_id|fingerprint}"];
+    indicators [label="{investigation_indicators|PK (investigation_id, indicator_type, indicator_value)|FK investigation_id → correlation_profiles}"];
+    gmail [label="{gmail_imports|PK message_key|FK + UNIQUE investigation_id|imported_at}"];
+    verdicts [label="{investigator_verdicts|PK id|FK investigation_id|verdict, reasoning, created_at}", color="#00e676"];
+    hunt [label="{hunt_indicators|PK (investigation_id, indicator_type, indicator_value)|FK investigation_id}", color="#00e676"];
+
+    investigations -> findings [label="0..many"];
+    investigations -> profiles [label="0..1"];
+    profiles -> indicators [label="0..many"];
+    investigations -> gmail [label="0..1"];
+    investigations -> verdicts [label="0..many"];
+    investigations -> hunt [label="0..many"];
+}

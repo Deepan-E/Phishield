@@ -30,6 +30,11 @@ def save_investigation(result):
                     (investigation_id, indicator_type, indicator_value)
                     VALUES (%s, %s, %s)
                 ''', [(investigation_id, kind, value) for kind, value in profile['indicators']])
+        if result.get('hunt_indicators'):
+            cursor.executemany('''
+                INSERT INTO hunt_indicators (investigation_id, indicator_type, indicator_value)
+                VALUES (%s, %s, %s)
+            ''', [(investigation_id, kind, value) for kind, value in result['hunt_indicators']])
         if result.get('gmail_key'):
             cursor.execute('INSERT INTO gmail_imports (message_key, investigation_id) VALUES (%s, %s)',
                            (result['gmail_key'], investigation_id))
@@ -58,7 +63,7 @@ def list_investigations(search='', risk='', status='', page=1):
     return rows[:PAGE_SIZE], len(rows) > PAGE_SIZE
 
 
-def get_investigation(investigation_id):
+def get_investigation(investigation_id, verdict_page=1):
     with transaction() as cursor:
         cursor.execute('SELECT * FROM investigations WHERE id = %s', (investigation_id,))
         record = cursor.fetchone()
@@ -67,6 +72,12 @@ def get_investigation(investigation_id):
         cursor.execute('''SELECT category, reason, weight FROM findings
                           WHERE investigation_id = %s ORDER BY id''', (investigation_id,))
         record['findings'] = cursor.fetchall()
+        cursor.execute('''SELECT verdict, reasoning, created_at FROM investigator_verdicts
+                          WHERE investigation_id = %s ORDER BY id DESC LIMIT %s OFFSET %s''',
+                       (investigation_id, PAGE_SIZE + 1, (verdict_page - 1) * PAGE_SIZE))
+        verdicts = cursor.fetchall()
+        record['verdicts'] = verdicts[:PAGE_SIZE]
+        record['more_verdicts'] = len(verdicts) > PAGE_SIZE
         return record
 
 

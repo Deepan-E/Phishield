@@ -1,5 +1,5 @@
 """Run locally with Flask stopped. Google handles the sign-in and consent."""
-from services.gmail_service import authorize, PRIVATE_DIR, MailboxError
+from services.gmail_service import authorize, MailboxError
 
 if __name__ == '__main__':
     try:

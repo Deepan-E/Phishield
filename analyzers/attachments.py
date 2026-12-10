@@ -52,6 +52,7 @@ def decode_qr(data):
 def analyze_attachments(message):
     from analyzers.url import hostname
     findings, urls, scored = [], [], set()
+    digests = []
     parts, items, images = 0, 0, 0
     attachment_partial = qr_partial = False
     stack = [message]
@@ -79,7 +80,6 @@ def analyze_attachments(message):
                 attachment_partial = qr_partial = True
             stack.extend(reversed(children[:max(0, MAX_PARTS-len(stack))]))
             continue
-        content_type = part.get_content_type()
         filename = part.get_filename() or ''
         raster_candidate = part.get_content_maintype() == 'image' or PurePosixPath(filename.lower()).suffix in IMAGE_EXTENSIONS
         if not (filename or part.get_content_disposition() == 'attachment' or raster_candidate or part.get_content_maintype() == 'message'):
@@ -112,6 +112,7 @@ def analyze_attachments(message):
             continue
         kind = signature(data)
         digest = hashlib.sha256(data).hexdigest()
+        digests.append(digest)
         add('Attachment', f'{name}: {len(data)} bytes; signature {kind}; SHA-256 {digest}')
         if kind == 'MZ executable-like':
             add('Attachment', f'{name}: MZ executable-like file signature', 25, 'mz')
@@ -148,6 +149,6 @@ def analyze_attachments(message):
         add('Attachment', 'Attachment inspection incomplete: MIME or attachment limits, unsupported nested message, or decoding failure.')
     if qr_partial:
         add('QR code', 'QR coverage incomplete: unsupported documents, images, decoding or inspection limits.')
-    return dict(findings=findings, urls=urls, attachments=items,
+    return dict(findings=findings, urls=urls, attachments=items, digests=digests,
                 attachment_state='Unavailable' if attachment_partial else 'Inspected' if items else 'Not applicable',
                 qr_state='Unavailable' if qr_partial else 'Inspected' if images else 'Not applicable')

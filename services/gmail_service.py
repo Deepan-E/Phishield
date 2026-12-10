@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 from threading import Lock
 
+from mysql.connector import IntegrityError, errorcode
+
 from db import fetch_all
 from services.risk_engine import analyze_email
 from services.investigation_service import save_investigation
@@ -117,7 +119,14 @@ def process_messages(session, account, messages, inbox_only=False):
             stats['skipped'] += 1
             continue
         result['gmail_key'] = key
-        save_investigation(result)
+        try:
+            save_investigation(result)
+        except IntegrityError as error:
+            # The save rolls back if a concurrent scan claimed this message.
+            if error.errno != errorcode.ER_DUP_ENTRY or not already_imported(key):
+                raise
+            stats['duplicates'] += 1
+            continue
         stats['imported'] += 1
         stats['high'] += int(result['risk_level'] == 'High')
     return stats

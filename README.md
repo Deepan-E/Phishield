@@ -76,7 +76,7 @@ Prerequisites: Python, Git, MySQL Server 8.0+ (Community Edition) and a local ad
    python -c "import secrets; print(secrets.token_hex(16))"
    ```
 
-4. Open an administrative MySQL connection using your original MySQL password. Execute `schema.sql`, then `migrations/002_campaign_correlation.sql` and `migrations/003_gmail_imports.sql` in that order to create all five tables. For an existing v1 database, apply only missing migrations; do not recreate or delete existing data. Then execute the following statements, replacing BOTH occurrences of `YOUR_NEW_APP_PASSWORD` with the generated password from step 3. Use a fresh local installation/account; if these accounts already exist, reuse or deliberately update their credentials rather than recreating them.
+4. Open an administrative MySQL connection using your original MySQL password. Execute `schema.sql`, then `migrations/002_campaign_correlation.sql` and `migrations/003_gmail_imports.sql`, then `migrations/004_feedback_and_hunting.sql` in that order. For an existing v1 database, apply only missing migrations; do not recreate or delete existing data. Then execute the following statements, replacing BOTH occurrences of `YOUR_NEW_APP_PASSWORD` with the generated password from step 3. Use a fresh local installation/account; if these accounts already exist, reuse or deliberately update their credentials rather than recreating them.
 
    ```sql
    CREATE USER 'phishield_app'@'localhost' IDENTIFIED BY 'YOUR_NEW_APP_PASSWORD';
@@ -171,3 +171,14 @@ PHISHIELD/
   .env.example           # Configuration template (no credentials)
   requirements.txt       # Dependencies
 ```
+
+
+## V4 milestone 1
+
+Investigator feedback and historical threat hunting are available on the development branch. See the [upgrade and recovery guide](docs/v4_milestone_1.md) and the [updated data model](docs/er_diagram_m1.svg).
+
+The workspace update adds a dedicated paste/upload switch, a sender hunt shortcut
+in each investigation, and print-friendly PDFs with scored evidence, informational
+checks, review notes, and the latest recorded verdict. It uses the Milestone 1
+schema and existing dependencies. Run Detection evaluation to compare the offline
+engine against the 28 synthetic regression cases.

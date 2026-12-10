@@ -1,4 +1,5 @@
 from services.email_parser import parse_email
+from services.hunt_indicators import extract_hunt_indicators
 from services.correlation_indicators import extract_profile
 from analyzers.sender import analyze_sender
 from analyzers.url import analyze_urls
@@ -23,4 +24,5 @@ def analyze_email(raw_email, online=False):
         finding['reason'] = finding['reason'][:4000]
     return {'sender': email['sender'][:512], 'subject': email['subject'][:2000], 'risk_score': score,
             'risk_level': risk, 'findings': findings,
-            'correlation': extract_profile(raw_email, email)}
+            'correlation': extract_profile(raw_email, email),
+            'hunt_indicators': extract_hunt_indicators(email, attachments['digests'])}

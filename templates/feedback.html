@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Investigator feedback | PHISHIELD{% endblock %}
+{% block content %}
+<section class="intro"><h1>Investigator feedback</h1>
+    <p>Latest verdicts for {{ data.total }} reviewed investigations. Medium and High scores count as alerts.</p>
+</section>
+<section class="panel">
+    <h2>Agreement with investigator verdicts</h2>
+    <p class="hint">These counts reflect local investigator judgments. The four comparison outcomes exclude uncertain verdicts.</p>
+    {% set tones = {'Threat Detected': 'low', 'Threat Missed': 'high', 'False Alarm': 'medium', 'Correctly Cleared': 'low'} %}
+    <div class="metric-grid feedback-metrics">
+        {% for label, total in data.counts.items() %}
+        <div class="metric"><span>{{ label }}</span><strong class="{{ tones.get(label, '') }}">{{ total }}</strong></div>
+        {% endfor %}
+    </div>
+</section>
+{% if data.rules %}
+<section class="panel">
+    <h2>Scored rules in alerts</h2>
+    <p class="hint">Each rule counts once per investigation. Frequent co-occurrence can guide review of a rule.</p>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Rule</th><th>False Alarm</th><th>Threat Detected</th></tr></thead>
+        <tbody>{% for label, hits in data.rules %}
+            <tr><td>{{ label }}</td><td>{{ hits['False Alarm'] }}</td><td>{{ hits['Threat Detected'] }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+</section>
+{% endif %}
+<section class="panel">
+    <h2>Reviewed investigations</h2>
+    {% if data.recent %}
+    <div class="table-wrap"><table>
+        <thead><tr><th>Investigation</th><th>Original risk</th><th>Latest verdict</th><th>Outcome</th><th>Reviewed</th></tr></thead>
+        <tbody>{% for row in data.recent %}
+        <tr><td><a href="{{ url_for('investigation_detail', investigation_id=row.id) }}">{{ row.subject or ('Investigation #' ~ row.id) }}</a></td>
+            <td><span class="risk {{ row.risk_level|lower }}">{{ row.risk_score }} &middot; {{ row.risk_level }}</span></td>
+            <td>{{ verdicts[row.verdict] }}</td><td>{{ outcome(row.verdict, row.risk_score) }}</td><td>{{ row.created_at }}</td></tr>
+        {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="hint">No verdicts on this page.</p>{% endif %}
+    <div class="action-group">
+        {% if page > 1 %}<a class="secondary-button" href="{{ url_for('feedback_dashboard', page=page-1) }}">Previous</a>{% endif %}
+        {% if data.has_next %}<a class="secondary-button" href="{{ url_for('feedback_dashboard', page=page+1) }}">Next</a>{% endif %}
+    </div>
+</section>
+{% endblock %}

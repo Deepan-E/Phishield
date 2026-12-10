@@ -6,7 +6,7 @@
 <section class="panel">
     <h2>Independent mailbox check</h2>
     <p class="hint">Up to 50 current inbox messages matching Gmail's last-seven-days query. Pause monitoring before checking. This does not change the synchronization checkpoint or send data to VirusTotal.</p>
-    {% if not connected %}<p>Connect Gmail before checking.</p>{% elif monitor.active or monitor.busy %}<p>Pause monitoring and allow any current scan to finish.</p>{% else %}
+    {% if not connected %}<p class="notice">Connect Gmail before checking.</p>{% elif monitor.active or monitor.busy %}<p class="notice">Pause monitoring and allow any current scan to finish.</p>{% else %}
     <form method="post" action="{{ url_for('assurance') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary" type="submit" name="action" value="check">Check inbox coverage</button></form>{% endif %}
     <p><a class="secondary-button" href="{{ url_for('mailbox') }}">Back to mailbox monitoring</a></p>
 </section>
@@ -18,7 +18,7 @@
     <div class="metric"><span>Oversized / unavailable</span><strong class="medium">{{ data.oversized + data.unavailable }}</strong><small>{{ data.oversized }} oversized, {{ data.unavailable }} unavailable</small></div>
 </div>
 <section class="panel"><h2>Investigation coverage</h2>
-    {% if data.coverage is not none %}<div class="score {% if data.coverage == 100 %}low{% else %}medium{% endif %}">{{ data.coverage }}<small>%</small></div><progress value="{{ data.coverage }}" max="100"></progress>{% else %}<p>No messages observed; coverage cannot be calculated.</p>{% endif %}
+    {% if data.coverage is not none %}<div class="score {% if data.coverage == 100 %}low{% else %}medium{% endif %}">{{ data.coverage }}<small>%</small></div><progress class="{{ 'low' if data.coverage == 100 else 'medium' }}" value="{{ data.coverage }}" max="100" aria-label="Investigation coverage"></progress>{% else %}<p>No messages observed; coverage cannot be calculated.</p>{% endif %}
     <p>{{ data.analyzed }} of {{ data.observed }} observed messages have saved investigations.</p>
     {% if data.truncated %}<div class="notice">Sample limit reached: more messages exist. These results are not full mailbox coverage.</div>{% endif %}
     {% if data.recovery %}<div class="notice">Recovery: {{ data.recovery.imported }} imported, {{ data.recovery.duplicates }} already imported, {{ data.recovery.skipped }} skipped, {{ data.recovery.high }} high risk.</div>{% endif %}
