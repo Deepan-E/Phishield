@@ -30,6 +30,8 @@ RECENT = OrderedDict()
 DEDUP_SECONDS = 600
 MAX_RECENT = 512
 LOG = logging.getLogger(__name__)
+LOGO_FILE = Path(__file__).resolve().parents[1] / 'static' / 'images' / 'notification_logo.png'
+APP_ID = 'PHISHIELD.Security'
 IS_WINDOWS = sys.platform == 'win32'
 
 
@@ -86,14 +88,21 @@ def _show_toast(title, body, sound):
     if not IS_WINDOWS:
         raise NotificationError('Desktop notifications require Windows 10 or 11.')
     try:
-        from windows_toasts import Toast, ToastAudio, WindowsToaster
+        from windows_toasts import (Toast, ToastAudio, ToastDisplayImage,
+                                    ToastImagePosition, InteractableWindowsToaster)
     except ImportError as exc:
         raise NotificationError('Install the Windows-Toasts dependency from requirements.txt.') from exc
     try:
         toast = Toast()
         toast.text_fields = [title, body]
         toast.audio = ToastAudio(silent=not sound)
-        WindowsToaster('PHISHIELD').show_toast(toast)
+        # A missing or invalid logo should not prevent an alert.
+        try:
+            toast.AddImage(ToastDisplayImage.fromPath(
+                LOGO_FILE, altText='PHISHIELD logo', position=ToastImagePosition.AppLogo))
+        except Exception:
+            LOG.warning('Notification logo unavailable; sending alert without an embedded image.', exc_info=True)
+        InteractableWindowsToaster('PHISHIELD', notifierAUMID=APP_ID).show_toast(toast)
     except Exception as exc:
         raise NotificationError('Windows could not accept the notification. Check Windows notification settings.') from exc
 

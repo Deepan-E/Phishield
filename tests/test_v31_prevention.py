@@ -177,21 +177,38 @@ def test_native_adapter_constructs_toast(monkeypatch):
     adapter.IS_WINDOWS = True
     calls = []
     class Toast:
-        pass
+        def __init__(self):
+            self.images = []
+        def AddImage(self, image):
+            self.images.append(image)
+    class ToastDisplayImage:
+        @classmethod
+        def fromPath(cls, path, altText=None, position=None):
+            if not path.is_file():
+                raise FileNotFoundError(path)
+            return (path, altText, position)
     class ToastAudio:
         def __init__(self, silent=False):
             self.silent = silent
-    class WindowsToaster:
-        def __init__(self, name):
-            self.name = name
+    class InteractableWindowsToaster:
+        def __init__(self, name, notifierAUMID):
+            self.name = (name, notifierAUMID)
         def show_toast(self, toast):
-            calls.append((self.name, toast.text_fields, toast.audio.silent))
+            calls.append((self.name, toast.text_fields, toast.audio.silent, toast.images))
     fake = types.ModuleType('windows_toasts')
-    fake.Toast, fake.ToastAudio, fake.WindowsToaster = Toast, ToastAudio, WindowsToaster
+    fake.Toast, fake.ToastAudio = Toast, ToastAudio
+    fake.InteractableWindowsToaster = InteractableWindowsToaster
+    fake.ToastImagePosition = types.SimpleNamespace(AppLogo="appLogoOverride")
+    fake.ToastDisplayImage = ToastDisplayImage
     monkeypatch.setitem(sys.modules, 'windows_toasts', fake)
     adapter._show_toast('Test', 'Body', False)
     adapter._show_toast('Test', 'Body', True)
-    assert calls == [('PHISHIELD',['Test','Body'],True), ('PHISHIELD',['Test','Body'],False)]
+    logo = [(adapter.LOGO_FILE, 'PHISHIELD logo', 'appLogoOverride')]
+    identity = ('PHISHIELD', 'PHISHIELD.Security')
+    assert calls == [(identity,['Test','Body'],True,logo), (identity,['Test','Body'],False,logo)]
+    monkeypatch.setattr(adapter, 'LOGO_FILE', adapter.LOGO_FILE.with_name('missing.png'))
+    adapter._show_toast('Test', 'Body', True)
+    assert calls[-1] == (identity,['Test','Body'],False,[])
     adapter.IS_WINDOWS = False
     with pytest.raises(adapter.NotificationError):
         adapter._show_toast('Test', 'Body', True)
