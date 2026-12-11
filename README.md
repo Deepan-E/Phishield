@@ -1,6 +1,8 @@
 # PHISHIELD
 
-**v3.0 — Email Threat Intelligence & Security Assurance Platform**
+**v3.1 — Email Threat Intelligence & Security Assurance Platform**
+
+This branch retains the v3 feature set with the refreshed visual styling, and adds local threat alerts and security recommendations. No investigator-feedback, historical threat-hunting, configurable rules or additional mailbox providers are required. Only migrations 002 and 003 are needed for the v3 application. Existing later-version tables may remain unused; do not drop them.
 
 PHISHIELD is a local, offline-first email investigation platform that identifies suspicious email characteristics using explainable rules. An optional VirusTotal domain reputation lookup enriches manual investigations. Authorized Gmail inbox monitoring analyzes new messages locally and surfaces high-risk alerts. It is an educational cybersecurity project, not a production email gateway or a guarantee that an email is safe.
 
@@ -27,6 +29,8 @@ PHISHIELD is a local, offline-first email investigation platform that identifies
 
 ## Interface
 
+The screenshots below document earlier V3 demonstrations; the refreshed interface may look different.
+
 ![Email analysis](docs/screenshots/homepage.png)
 
 ![Advanced detection](docs/screenshots/advanced_detection.png)
@@ -47,7 +51,7 @@ See the local `docs/screenshots/` directory for captured investigation, assuranc
 
 The five-table schema is unchanged from v2.0.
 
-![PHISHIELD database ER diagram (v2/v3)](docs/er_diagram_v2.svg)
+![PHISHIELD database ER diagram (v3)](docs/er_diagram_v3.svg)
 
 ## Architecture and technology
 
@@ -149,7 +153,7 @@ The automated tests use synthetic emails and mocked database/provider operations
 
 The brand list is small, the rule weights are not calibrated on a labeled dataset, and legitimate emails can trigger warnings. Authentication headers are reported observations, not independently verified cryptographic results. Static attachment and embedded-raster QR inspection are bounded; files are never executed. Archives, PDFs, remote images, redirect chains and destination pages are not inspected. One eligible hostname may be checked by VirusTotal in manual opt-in mode. VirusTotal availability and quota are external dependencies. The optional free public API is not intended for commercial use. No production security or detection-accuracy claim is made.
 
-Monitoring requires the local Python process, MySQL and internet access. Initial scan is limited to 10 inbox messages; subsequent scans use Gmail history. Messages above 2 MiB and messages outside Inbox are skipped. Expired checkpoints require an explicit limited reset. Assurance checks sample up to 50 current Inbox messages from the last seven days and retry up to 10 eligible missing imports. Graph correlation considers up to 200 qualifying records from the last 30 days; up to 12 nodes are displayed per graph. Campaign matches are candidates, not confirmed attacks; older v1 investigations lack indicators. The 28 author-created synthetic evaluation cases do not establish real-world accuracy. No automatic deletion, blocking, external alerts or mailbox-specific access separation is implemented.
+Monitoring requires the local Python process, MySQL and internet access. Initial scan is limited to 10 inbox messages; subsequent scans use Gmail history. Messages above 2 MiB and messages outside Inbox are skipped. Expired checkpoints require an explicit limited reset. Assurance checks sample up to 50 current Inbox messages from the last seven days and retry up to 10 eligible missing imports. Graph correlation considers up to 200 qualifying records from the last 30 days; up to 12 nodes are displayed per graph. Campaign matches are candidates, not confirmed attacks; older v1 investigations lack indicators. The 28 author-created synthetic evaluation cases do not establish real-world accuracy. No automatic deletion, blocking, remote alerts or mailbox-specific access separation is implemented. Windows notifications are local, best-effort and subject to operating-system settings.
 
 ## Project structure
 
@@ -171,3 +175,7 @@ PHISHIELD/
   .env.example           # Configuration template (no credentials)
   requirements.txt       # Dependencies
 ```
+
+### V3.1 — Threat prevention and response
+
+Adds local Windows desktop notifications and evidence-driven security recommendations. Configure alert preferences in **Settings**. See [V3.1 prevention guide](docs/prevention_v3_1.md). No database migration or Gmail permission change required.

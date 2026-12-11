@@ -1,13 +1,13 @@
 {% extends 'base.html' %}
 {% block title %}Investigation #{{ record.id }} | PHISHIELD{% endblock %}
 {% block content %}
-{% set positive = record.findings | selectattr('weight', 'gt', 0) | list %}
+{% set positive = record.findings | selectattr('weight', 'gt', 0) | sort(attribute='weight', reverse=true) %}
 {% set coverage = record.findings | selectattr('category', 'equalto', 'Evidence coverage') | list %}
 {% set percent = (coverage[0].reason.split('%', 1)[0] | int(-1)) if coverage else -1 %}
 {% set valid_coverage = 0 <= percent <= 100 %}
 {% set coverage_class = 'low' if percent >= 80 else 'medium' %}
 <section class="intro heading-row">
-    <div><p class="eyebrow">INVESTIGATION #{{ record.id }}</p><h1>Analysis results</h1><p>Risk assessment and supporting evidence.</p></div>
+    <div><p class="eyebrow">INVESTIGATION #{{ record.id }}</p><h1>Analysis results</h1><p>{{ record.subject or 'No subject' }}</p></div>
     <div class="action-group">
         <a class="secondary-button" href="{{ url_for('history') }}">Back to history</a>
         <a class="primary" href="{{ url_for('investigation_report', investigation_id=record.id) }}">Download PDF</a>
@@ -36,8 +36,9 @@
     <div class="investigation-evidence">
         <section class="panel email-summary">
             <div class="details">
-                <div><span>Sender</span><strong>{{ record.sender or 'Unavailable' }}</strong></div>
-                <div><span>Subject</span><strong>{{ record.subject or 'Unavailable' }}</strong></div>
+                <div><span>Sender</span><strong>{{ record.sender or 'Unavailable' }}</strong>
+                </div>
+                <div><span>Review status</span><strong>{{ record.status }}</strong></div>
             </div>
         </section>
         <section class="panel">
@@ -80,19 +81,28 @@
             <p class="hint assessment-note">{% if valid_coverage and percent < 80 %}Incomplete evidence; manual review recommended. {% endif %}A low risk score does not guarantee safety.</p>
         </section>
     </div>
-    <section class="panel review-panel">
-        <h2>Incident review</h2>
-        <p class="hint">Created: {{ record.created_at }}</p>
-        <form method="post" action="{{ url_for('review_investigation', investigation_id=record.id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label for="status">Review status</label>
-            <select id="status" name="status">{% for item in statuses %}<option value="{{ item }}" {% if record.status == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select>
-            <label for="notes">Investigation notes</label>
-            <textarea class="notes" id="notes" name="notes" maxlength="2000" placeholder="Record observations or actions taken...">{{ record.notes or '' }}</textarea>
-            <p class="hint">Maximum 2000 characters. Do not enter passwords or private data.</p>
-            <button class="primary full" type="submit">Save review</button>
-        </form>
-        <p class="hint">Resolved means review is complete, not that the email is safe.</p>
-    </section>
+    <div>
+        <section class="panel recommendation-panel">
+            <h2>Recommended security actions</h2>
+            <ul class="recommendation-list">
+                {% for action in recommendations %}<li>{{ action }}</li>{% endfor %}
+            </ul>
+            <p class="hint">Advisory only. PHISHIELD does not block or delete mail.</p>
+        </section>
+        <section class="panel review-panel">
+            <h2>Incident review</h2>
+            <p class="hint">Created: {{ record.created_at }}</p>
+            <form method="post" action="{{ url_for('review_investigation', investigation_id=record.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="status">Review status</label>
+                <select id="status" name="status">{% for item in statuses %}<option value="{{ item }}" {% if record.status == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select>
+                <label for="notes">Investigation notes</label>
+                <textarea class="notes" id="notes" name="notes" maxlength="2000" placeholder="Record observations or actions taken...">{{ record.notes or '' }}</textarea>
+                <p class="hint">Maximum 2000 characters. Do not enter passwords or private data.</p>
+                <button class="primary full" type="submit">Save review</button>
+            </form>
+            <p class="hint">Resolved means review is complete, not that the email is safe.</p>
+        </section>
+    </div>
 </div>
 {% endblock %}

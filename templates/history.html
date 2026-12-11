@@ -3,11 +3,10 @@
 {% block content %}
 <section class="intro heading-row">
     <div><p class="eyebrow">INVESTIGATION MANAGEMENT</p><h1>Investigation history</h1><p>Search, filter and review saved email investigations.</p></div>
-    <a class="primary" href="{{ url_for('home') }}">+ New investigation</a>
 </section>
 <section class="panel">
     <h2>Saved investigations</h2>
-    <form class="filters" action="{{ url_for('history') }}" method="get">
+    <form class="filters filter-surface" action="{{ url_for('history') }}" method="get">
         <div><label for="q">Search</label><input type="search" id="q" name="q" maxlength="200" value="{{ q }}" placeholder="Sender or subject"></div>
         <div><label for="risk">Risk level</label><select id="risk" name="risk"><option value="">All risks</option>{% for item in risks %}<option value="{{ item }}" {% if risk == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></div>
         <div><label for="status">Review status</label><select id="status" name="status"><option value="">All statuses</option>{% for item in statuses %}<option value="{{ item }}" {% if status == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></div>

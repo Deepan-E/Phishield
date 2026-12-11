@@ -1,59 +1,113 @@
 {% extends 'base.html' %}
 {% block title %}Mailbox Monitoring | PHISHIELD{% endblock %}
 {% block content %}
+{% macro action_button(label, target, style='secondary-button') %}
+<form method="post" action="{{ target }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="{{ style }}" type="submit">{{ label }}</button>
+</form>
+{% endmacro %}
+{% set problem = error or monitor.error %}
+{% if problem %}
+    {% set state, tone = 'Needs attention', 'high' %}
+{% elif monitor.active %}
+    {% set state, tone = 'Monitoring active', 'low' %}
+{% elif monitor.busy %}
+    {% set state, tone = 'Operation running', 'medium' %}
+{% elif connected %}
+    {% set state, tone = 'Paused', 'medium' %}
+{% else %}
+    {% set state, tone = 'Disconnected', 'neutral' %}
+{% endif %}
 <section class="intro">
-    <p class="eyebrow">MAILBOX SECURITY</p>
     <h1>Mailbox monitoring</h1>
-    <p>Read-only Gmail access and automatic local phishing analysis.</p>
+    <p>Scan your Gmail inbox for phishing with read-only access.</p>
 </section>
-{% if error or monitor.error %}<div class="error" role="alert">{{ error or monitor.error }}</div>{% endif %}
-<section class="panel">
-    <div class="result-heading"><h2>Gmail connection</h2>
-    {% if monitor.active %}<span class="risk low">Monitoring active</span>
-    {% elif monitor.busy %}<span class="risk medium">Operation running</span>
-    {% else %}<span class="risk">Paused</span>{% endif %}</div>
-    {% if connected %}
-    <p class="low">Authorization saved locally</p>
-    <p>Connected account (last verified): <strong>{{ monitor.account or 'Not verified in this session' }}</strong></p>
-    {% else %}<p>Gmail not connected.</p>{% endif %}
-    <div class="action-group">
-        {% if monitor.active %}
-        <form method="post" action="{{ url_for('mailbox_action', action='pause') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">Pause monitoring</button></form>
-        {% elif not monitor.busy %}
+{% if problem %}<div class="error" role="alert">{{ problem }}</div>{% endif %}
+<div class="mailbox-overview">
+    <section class="panel mailbox-connection">
+        <div class="heading-row mailbox-card-heading">
+            <div>
+                <h2>Gmail connection</h2>
+                <p class="hint">{{ 'Authorization saved locally' if connected else 'Connect an account to scan your inbox.' }}</p>
+            </div>
+            <span class="mailbox-state {{ tone }}">{{ state }}</span>
+        </div>
         {% if connected %}
-        <form method="post" action="{{ url_for('mailbox_action', action='start') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="primary" type="submit">Start monitoring</button></form>
-        <form method="post" action="{{ url_for('mailbox_scan') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">Scan inbox now</button></form>
-        <form method="post" action="{{ url_for('mailbox_action', action='verify') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">Verify account</button></form>
-        <form method="post" action="{{ url_for('mailbox_disconnect') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">Disconnect locally</button></form>
+        <dl class="mailbox-account">
+            <dt>Last verified account</dt>
+            <dd class="{{ 'medium' if not monitor.account else '' }}">{{ monitor.account or 'Not verified in this session' }}</dd>
+        </dl>
         {% endif %}
-        <form method="post" action="{{ url_for('mailbox_action', action='connect') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">{{ 'Reconnect / switch Gmail' if connected else 'Connect Gmail' }}</button></form>
+        <div class="action-group mailbox-actions" role="group" aria-label="Monitoring actions">
+            {% if monitor.active %}
+                {{ action_button('Pause monitoring', url_for('mailbox_action', action='pause'), 'secondary-button mailbox-pause') }}
+            {% elif not monitor.busy %}
+                {% if connected %}
+                    {{ action_button('Start monitoring', url_for('mailbox_action', action='start'), 'primary') }}
+                    {{ action_button('Scan inbox now', url_for('mailbox_scan')) }}
+                    {{ action_button('Verify account', url_for('mailbox_action', action='verify')) }}
+                {% else %}
+                    {{ action_button('Connect Gmail', url_for('mailbox_action', action='connect'), 'primary') }}
+                {% endif %}
+            {% endif %}
+            <a class="secondary-button mailbox-refresh" href="{{ url_for('mailbox') }}">Refresh status</a>
+        </div>
+        {% if monitor.busy %}
+        <p class="hint">An operation is in progress. If you’re connecting Gmail, finish Google’s sign-in in your browser.</p>
         {% endif %}
-        <a class="secondary" href="{{ url_for('mailbox') }}">Refresh status</a>
-    </div>
-    {% if monitor.busy %}<p class="hint">Operation in progress. For authorization, complete Google's sign-in in the browser.</p>{% endif %}
-    <p class="hint">First scan: latest 10 inbox messages. Later scans: new inbox messages since the last saved position. Checks every 60 seconds after each completed scan.</p>
-</section>
-<div class="metric-grid">
-    <div class="metric"><span>Imported this session</span><strong>{{ monitor.total_imported }}</strong><small>Distinct imported messages</small></div>
-    <div class="metric"><span>High-risk this session</span><strong class="high">{{ monitor.total_high }}</strong><small>Manual review recommended</small></div>
-    <div class="metric"><span>Last scan: skipped</span><strong>{{ monitor.stats.skipped if monitor.stats else 0 }}</strong><small>Unavailable or unsupported</small></div>
-    <div class="metric"><span>Last scan: duplicates</span><strong>{{ monitor.stats.duplicates if monitor.stats else 0 }}</strong><small>Already imported</small></div>
+        {% if connected and not monitor.active and not monitor.busy %}
+        <details class="mailbox-settings">
+            <summary>Manage Gmail connection</summary>
+            <div class="action-group">
+                {{ action_button('Reconnect / switch Gmail', url_for('mailbox_action', action='connect')) }}
+                {{ action_button('Disconnect locally', url_for('mailbox_disconnect'), 'secondary-button mailbox-danger') }}
+            </div>
+            <p class="hint">Disconnecting removes local authorization. To revoke access completely, remove PHISHIELD in your Google Account.</p>
+        </details>
+        {% endif %}
+    </section>
+    <section class="panel mailbox-schedule">
+        <h2>Scan schedule</h2>
+        <dl>
+            <div><dt>First scan</dt><dd>Latest 10 inbox messages</dd></div>
+            <div><dt>Later scans</dt><dd>New mail since the last saved position</dd></div>
+            <div><dt>Automatic interval</dt><dd>60 seconds after each scan</dd></div>
+        </dl>
+        <p class="hint">Mailbox scans skip messages over 2 MiB and use local checks only.</p>
+    </section>
 </div>
-<section class="panel">
-    <h2>Monitoring activity</h2>
-    <p>Last successful scan: {{ monitor.last_scan or 'Not scanned in this session' }}</p>
-    {% if monitor.stats %}<p>Last scan: {{ monitor.stats.imported }} imported, {{ monitor.stats.duplicates }} already imported, {{ monitor.stats.skipped }} skipped, {{ monitor.stats.high }} high risk.</p>{% endif %}
-    {% if monitor.total_high %}<div class="notice"><strong class="high">Threat alert:</strong> {{ monitor.total_high }} new high-risk investigation(s) this session. Review the saved evidence.</div>{% endif %}
-    <div class="action-group"><a class="secondary" href="{{ url_for('history', risk='High') }}">Review high-risk investigations</a><a class="secondary" href="{{ url_for('campaigns') }}">Threat campaigns</a></div>
-    <p><a class="secondary-button" href="{{ url_for('assurance') }}">Check monitoring assurance</a></p>
-    <p class="hint">Monitoring pauses on errors or application shutdown. Closing this browser tab does not stop the Python process.</p>
+<div class="metric-grid mailbox-metrics">
+    <div class="metric"><span>Imported this session</span><strong class="low">{{ monitor.total_imported }}</strong><small>Distinct messages</small></div>
+    <div class="metric"><span>High risk this session</span><strong class="{{ 'high' if monitor.total_high else '' }}">{{ monitor.total_high }}</strong><small>Flagged for review</small></div>
+    <div class="metric"><span>Skipped in last scan</span><strong class="{{ 'medium' if monitor.stats and monitor.stats.skipped else '' }}">{{ monitor.stats.skipped if monitor.stats else '—' }}</strong><small>Unavailable or unsupported</small></div>
+    <div class="metric"><span>Duplicates in last scan</span><strong>{{ monitor.stats.duplicates if monitor.stats else '—' }}</strong><small>Already imported</small></div>
+</div>
+<section class="panel mailbox-activity">
+    <div class="heading-row mailbox-card-heading">
+        <div><h2>Monitoring activity</h2><p class="hint">Last successful scan · {{ monitor.last_scan or 'No scans this session' }}</p></div>
+        <a class="secondary-button" href="{{ url_for('assurance') }}">Check monitoring assurance</a>
+    </div>
+    {% if monitor.stats %}
+    <p class="hint">Last scan imported {{ monitor.stats.imported }} new messages, including {{ monitor.stats.high }} flagged as high risk.</p>
+    {% endif %}
+    {% if monitor.total_high %}<div class="notice" role="status"><strong class="high">Threat alert:</strong> {{ monitor.total_high }} new high-risk investigation(s) this session.</div>{% endif %}
+    <div class="action-group">
+        <a class="secondary-button {{ 'mailbox-danger' if monitor.total_high else '' }}" href="{{ url_for('history', risk='High') }}">Review high-risk investigations</a>
+        <a class="secondary-button" href="{{ url_for('campaigns') }}">Threat campaigns</a>
+    </div>
+    <p class="hint">Monitoring stops on errors or when PHISHIELD shuts down. It can continue when this tab is closed.</p>
 </section>
 {% if connected and not monitor.active and not monitor.busy %}
-<section class="panel"><h2>Sync recovery</h2><p class="hint">Use only when history has expired. Reset starts from the latest 10 inbox messages and may miss older mail.</p>
-<form method="post" action="{{ url_for('mailbox_action', action='reset') }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label class="checkbox-row"><input type="checkbox" name="confirm_reset" value="yes" required> I accept the limited new baseline.</label>
-<button class="secondary" type="submit">Reset sync</button></form></section>{% endif %}
-<div class="notice">Messages over 2 MiB are skipped. VirusTotal is disabled for mailbox scans. Disconnect locally removes the token; revoke access in your Google Account for complete revocation.</div>
+<details class="panel mailbox-recovery">
+    <summary>Sync recovery</summary>
+    <p class="hint">Use only when Gmail history has expired. Resetting starts from the latest 10 inbox messages and may miss older mail.</p>
+    <form method="post" action="{{ url_for('mailbox_action', action='reset') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="checkbox-row"><input type="checkbox" name="confirm_reset" value="yes" required> I accept the limited new baseline.</label>
+        <button class="secondary-button mailbox-pause" type="submit">Reset sync</button>
+    </form>
+</details>
+{% endif %}
 {% if monitor.active or monitor.busy %}<script src="{{ url_for('static', filename='js/mailbox.js') }}" defer></script>{% endif %}
 {% endblock %}

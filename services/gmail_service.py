@@ -7,6 +7,7 @@ from threading import Lock
 
 from db import fetch_all
 from services.risk_engine import analyze_email
+from services import notification_service as notifications
 from services.investigation_service import save_investigation
 
 SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']
@@ -117,7 +118,8 @@ def process_messages(session, account, messages, inbox_only=False):
             stats['skipped'] += 1
             continue
         result['gmail_key'] = key
-        save_investigation(result)
+        investigation_id = save_investigation(result)
+        notifications.notify_investigation(result, investigation_id, 'gmail')
         stats['imported'] += 1
         stats['high'] += int(result['risk_level'] == 'High')
     return stats

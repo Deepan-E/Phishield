@@ -4,6 +4,8 @@ from mysql.connector import Error
 
 from config import SECRET_KEY
 from services import gmail_service, monitor_service as monitor
+from services import notification_service as notifications
+from services.recommendation_service import recommendations
 from services.risk_engine import analyze_email
 from services.correlation_indicators import normalize_domain
 from services.campaign_service import list_campaigns, get_campaign_members
@@ -85,6 +87,7 @@ def analyze():
         investigation_id = save_investigation(result)
     except Error:
         return database_error()
+    notifications.notify_investigation(result, investigation_id, 'manual')
     result.pop('correlation', None)  # Internal fingerprint and indicators stay local.
     result['investigation_id'] = investigation_id
     if request.is_json:
@@ -95,6 +98,37 @@ def analyze():
 def mailbox_page(error=None, status=200):
     return render_template('mailbox.html', connected=gmail_service.connected(),
                            monitor=monitor.snapshot(), error=error), status
+
+
+@app.route('/settings', methods=['GET', 'POST'])
+def settings():
+    error = None
+    status = 200
+    if request.method == 'POST':
+        action = request.form.get('action')
+        try:
+            if action == 'save':
+                values = {key: key in request.form for key in notifications.DEFAULTS}
+                if any(request.form.getlist(key) not in ([], ['yes']) for key in values):
+                    return error_response('Invalid notification preferences', 400)
+                notifications.save_settings(values)
+                flash('Notification preferences saved.')
+            elif action == 'test':
+                notifications.send_test()
+                flash('Test notification submitted to Windows. Check the notification center.')
+            else:
+                return error_response('Unknown settings operation', 400)
+            return redirect(url_for('settings'), code=303)
+        except notifications.NotificationError as exc:
+            error, status = str(exc), 400
+    try:
+        values = notifications.load_settings()
+    except notifications.NotificationError as exc:
+        values = dict(notifications.DEFAULTS, desktop_enabled=False)
+        error = error or str(exc)
+    return render_template('settings.html', values=values,
+                           fields=notifications.SETTING_FIELDS,
+                           error=error), status
 
 
 @app.route('/mailbox')
@@ -267,7 +301,8 @@ def investigation_detail(investigation_id):
         return database_error()
     if record is None:
         return error_response('Investigation not found', 404)
-    return render_template('detail.html', record=record, statuses=STATUSES)
+    return render_template('detail.html', record=record, statuses=STATUSES,
+                           recommendations=recommendations(record))
 
 
 @app.route('/investigations/<int:investigation_id>/review', methods=['POST'])

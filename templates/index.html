@@ -2,31 +2,57 @@
 {% block title %}Email Analysis | PHISHIELD{% endblock %}
 {% block content %}
 <section class="intro">
-    <p class="eyebrow">EMAIL ANALYSIS</p>
-    <h1>Investigate suspicious emails</h1>
-    <p>Inspect sender identities, URLs, content, attachments, QR codes and reported authentication results without opening suspicious links.</p>
+    <h1>Email analysis</h1>
+    <p>Inspect an email’s sender, links, attachments and authentication evidence.</p>
 </section>
 {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
-<section class="panel">
-    <h2>New investigation</h2>
-    <form action="{{ url_for('analyze') }}" method="post" enctype="multipart/form-data">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label for="email">Paste email content</label>
-        <textarea id="email" name="email" maxlength="16000" placeholder="Paste the email, including headers if available..."></textarea>
-        <p class="hint">Include From, Reply-To, Subject and authentication headers whenever available.</p>
-        <div class="separator">OR</div>
-        <label for="email_file">Upload an email file</label>
-        <input type="file" id="email_file" name="email_file" accept=".eml">
-        <p class="hint">Supported format: .eml | Maximum size: 2 MiB</p>
-        <div class="checkbox-card">
-            <label class="checkbox-row" for="online">
-                <input type="checkbox" id="online" name="online" value="yes">
-                <span>Use VirusTotal reputation check</span>
-            </label>
-            <p class="checkbox-hint">Shares one link hostname with VirusTotal. Enable only if authorized.</p>
-        </div>
-        <button class="primary full" type="submit">Analyze Email</button>
-    </form>
-</section>
-<div class="notice">Results store sender, subject and detected evidence, plus domain indicators and a message fingerprint for correlation. The original email is not stored in full. Do not submit private messages unless authorized.</div>
+<div class="analysis-grid">
+    <section class="panel">
+        <div class="heading-row"><h2>New investigation</h2></div>
+        <form id="analysis-form" action="{{ url_for('analyze') }}" method="post" enctype="multipart/form-data"
+              data-mode="paste">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="input-switch" role="group" aria-label="Email input method" hidden>
+                <button type="button" aria-pressed="true" aria-controls="paste-panel" data-mode="paste">Paste email</button>
+                <button type="button" aria-pressed="false" aria-controls="upload-panel" data-mode="upload">Upload EML</button>
+            </div>
+            <div id="paste-panel">
+                <label for="email">Email content</label>
+                <textarea id="email" name="email" maxlength="16000" aria-describedby="paste-help"
+                          placeholder="From: sender@example.com&#10;Subject: Message subject&#10;&#10;Message body"></textarea>
+                <div class="heading-row input-help">
+                    <p class="hint" id="paste-help">Include the message headers when available.</p>
+                    <span class="hint count" id="paste-count" hidden></span>
+                </div>
+            </div>
+            <div id="upload-panel">
+                <label for="email_file">Email file</label>
+                <input type="file" id="email_file" name="email_file" accept=".eml" aria-describedby="upload-help">
+                <p class="hint" id="upload-help">EML format, up to 2 MiB. Attachments are inspected without running them.</p>
+            </div>
+            <details class="analysis-options">
+                <summary>Reputation options</summary>
+                <label class="checkbox-row" for="online">
+                    <input type="checkbox" id="online" name="online" value="yes">
+                    <span>Use VirusTotal domain reputation</span>
+                </label>
+                <p class="hint">Shares one link hostname with VirusTotal. Enable only if authorized.</p>
+            </details>
+            <button class="primary full" type="submit">Analyze email</button>
+        </form>
+    </section>
+    <aside class="analysis-sidebar" aria-label="Investigation tools">
+        <section class="panel">
+            <h2>Investigation tools</h2>
+            <a class="tool-row" href="{{ url_for('history') }}"><span><strong>Investigation history</strong><small>Resume a review or export its report</small></span><span class="tool-chevron" aria-hidden="true"></span></a>
+            <a class="tool-row" href="{{ url_for('campaigns') }}"><span><strong>Threat campaigns</strong><small>Explore relationships between suspicious emails</small></span><span class="tool-chevron" aria-hidden="true"></span></a>
+            <a class="tool-row" href="{{ url_for('mailbox') }}"><span><strong>Mailbox monitoring</strong><small>Review your read-only Gmail connection</small></span><span class="tool-chevron" aria-hidden="true"></span></a>
+        </section>
+        <section class="panel data-note">
+            <h2>Saved evidence</h2>
+            <p>Investigations retain sender, subject, findings and indicators. The full email body and attachment contents are discarded after analysis.</p>
+        </section>
+    </aside>
+</div>
+<script src="{{ url_for('static', filename='js/analysis.js') }}" defer></script>
 {% endblock %}

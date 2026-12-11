@@ -5,33 +5,60 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}PHISHIELD{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/workspace.js') }}" defer></script>
 </head>
 <body>
+{% set sections = [
+    ('Workspace', [
+        ('Dashboard', 'dashboard', ('dashboard',)),
+        ('Email analysis', 'home', ('home', 'analyze')),
+        ('Investigation history', 'history', ('history', 'investigation_detail', 'review_investigation'))
+    ]),
+    ('Intelligence', [
+        ('Threat campaigns', 'campaigns', ('campaigns', 'campaign_members', 'campaign_graph')),
+    ]),
+    ('Operations', [
+        ('Mailbox monitoring', 'mailbox', ('mailbox', 'mailbox_scan', 'mailbox_action', 'mailbox_disconnect')),
+        ('Monitoring assurance', 'assurance', ('assurance',)),
+        ('Detection evaluation', 'evaluation', ('evaluation',))
+    ]),
+    ('Preferences', [
+        ('Settings', 'settings', ('settings',))
+    ])
+] %}
+<a class="skip-link" href="#main-content">Skip to content</a>
 <div class="shell">
     <aside class="sidebar">
-        <a class="brand" href="{{ url_for('home') }}">
-            <img class="brand-logo" src="{{ url_for('static', filename='images/logo.svg') }}" alt="">
-            <span>PHISHIELD</span>
-        </a>
-        <p class="nav-label">WORKSPACE</p>
-        <nav aria-label="Workspace">
-            <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
-            <a class="nav-link {% if request.endpoint in ('home', 'analyze') %}active{% endif %}" href="{{ url_for('home') }}">Email analysis</a>
-            <a class="nav-link {% if request.endpoint in ('history', 'investigation_detail', 'review_investigation') %}active{% endif %}" href="{{ url_for('history') }}">Investigation history</a>
-            <a class="nav-link {% if request.endpoint in ('campaigns', 'campaign_members', 'campaign_graph') %}active{% endif %}" href="{{ url_for('campaigns') }}">Threat campaigns</a>
-            <a class="nav-link {% if request.endpoint in ('mailbox', 'mailbox_scan', 'mailbox_disconnect') %}active{% endif %}" href="{{ url_for('mailbox') }}">Mailbox monitoring</a>
-            <a class="nav-link {% if request.endpoint == 'assurance' %}active{% endif %}" href="{{ url_for('assurance') }}">Monitoring assurance</a>
-            <a class="nav-link {% if request.endpoint == 'evaluation' %}active{% endif %}" href="{{ url_for('evaluation') }}">Detection evaluation</a>
+        <div class="sidebar-head">
+            <a class="brand" href="{{ url_for('home') }}">
+                <img class="brand-logo" src="{{ url_for('static', filename='images/logo.svg') }}" alt="">
+                <span>PHISHIELD</span>
+            </a>
+            <button type="button" class="secondary-button nav-toggle" aria-controls="workspace-nav" aria-expanded="true" hidden>Menu</button>
+        </div>
+        <nav aria-label="Workspace" id="workspace-nav">
+            {% for section, links in sections %}
+            <div class="nav-group">
+                <p class="nav-section">{{ section }}</p>
+                {% for label, route, endpoints in links %}
+                {% set current = request.endpoint in endpoints %}
+                <a class="nav-link{% if current %} active{% endif %}" href="{{ url_for(route) }}"{% if current %} aria-current="page"{% endif %}>{{ label }}</a>
+                {% endfor %}
+            </div>
+            {% endfor %}
         </nav>
-        <div class="sidebar-foot"><span class="status-dot"></span> Local workspace<br><small>Rule-based email security</small></div>
+        <div class="sidebar-foot"><span class="status-dot"></span> Local workspace</div>
     </aside>
     <div class="workspace">
-        <header class="topbar"><span>Email security / Investigation workspace</span><span class="mode">Offline-first analysis</span></header>
-        <main class="container">
+        <header class="topbar">
+            <span>Email security workspace</span>
+            <a class="topbar-link" href="{{ url_for('home') }}">+ New investigation</a>
+        </header>
+        <main class="container" id="main-content">
             {% for message in get_flashed_messages() %}<div class="success" role="status">{{ message }}</div>{% endfor %}
             {% block content %}{% endblock %}
         </main>
-        <footer>PHISHIELD &mdash; Privacy-conscious email investigation</footer>
+        <footer>PHISHIELD &middot; Local email security</footer>
     </div>
 </div>
 </body>

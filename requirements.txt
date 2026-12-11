@@ -33,3 +33,4 @@ requests-oauthlib==2.0.0
 urllib3==2.8.0
 Werkzeug==3.1.9
 WTForms==3.3.2
+Windows-Toasts==1.4.0; sys_platform == "win32"

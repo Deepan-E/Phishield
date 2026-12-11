@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Settings | PHISHIELD{% endblock %}
+{% block content %}
+<section class="intro"><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p>Choose when PHISHIELD sends Windows desktop alerts.</p></section>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+<section class="panel notification-panel">
+    <div class="heading-row"><h2>Notification settings</h2><span class="hint">Local to this computer</span></div>
+    <form method="post" action="{{ url_for('settings') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="save">
+        {% for key, label, description in fields %}
+        <label class="notification-row" for="{{ key }}">
+            <span><strong>{{ label }}</strong><small>{{ description }}</small></span>
+            <input type="checkbox" role="switch" id="{{ key }}" name="{{ key }}" value="yes" {% if values[key] %}checked{% endif %}>
+        </label>
+        {% endfor %}
+        <div class="settings-actions"><button class="primary" type="submit">Save preferences</button></div>
+    </form>
+</section>
+<section class="panel notification-panel">
+    <h2>Test desktop alerts</h2>
+    <p class="hint">Send a test using your saved sound preference, even when analysis alerts are disabled. Windows 10 or 11 and an interactive desktop session are required.</p>
+    <form method="post" action="{{ url_for('settings') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="test">
+        <button class="secondary-button" type="submit">Send test notification</button>
+    </form>
+    <p class="hint">Alerts omit email content for privacy. The application must remain running; Windows Do not disturb or notification settings may suppress banners or sound.</p>
+</section>
+{% endblock %}

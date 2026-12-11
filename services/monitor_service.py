@@ -1,4 +1,4 @@
-"""Single-process local scheduler. No Flask request context or external alerts."""
+"""Single-process local scheduler. No Flask request context; saved imports may trigger local desktop alerts."""
 from datetime import datetime
 from threading import Event, Lock, Thread
 from services import gmail_service as gmail

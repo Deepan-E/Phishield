@@ -4,15 +4,14 @@
 {% set s = data.summary %}
 <section class="intro heading-row">
     <div><p class="eyebrow">SECURITY ANALYTICS</p><h1>Security overview</h1><p>Monitor saved email investigations and review activity.</p></div>
-    <a class="primary" href="{{ url_for('home') }}">+ New investigation</a>
 </section>
-<div class="metric-grid">
+<div class="metric-grid dashboard-metrics">
     <article class="metric"><span>Total investigations</span><strong>{{ s.total }}</strong><small>All saved analyses</small></article>
     <article class="metric"><span>High risk</span><strong class="high">{{ s.high }}</strong><small>Scores 70–100</small></article>
-    <article class="metric"><span>Awaiting review</span><strong>{{ s.pending + s.in_review }}</strong><small>Pending + In Review</small></article>
+    <article class="metric"><span>Awaiting review</span><strong class="medium">{{ s.pending + s.in_review }}</strong><small>Pending + In Review</small></article>
     <article class="metric"><span>Average risk score</span><strong>{{ s.average if s.average is not none else '—' }}{% if s.average is not none %}<small>/100</small>{% endif %}</strong><small>Rule-based scores</small></article>
 </div>
-<div class="analytics-grid">
+<div class="analytics-grid dashboard-charts">
     <section class="panel">
         <h2>Investigation activity</h2><p class="hint">Last 7 calendar days · database time</p>
         <div class="activity-chart" aria-label="Daily investigation counts">
