@@ -33,6 +33,10 @@ def save_investigation(result):
         if result.get('gmail_key'):
             cursor.execute('INSERT INTO gmail_imports (message_key, investigation_id) VALUES (%s, %s)',
                            (result['gmail_key'], investigation_id))
+            if result.get('gmail_message_id'):
+                cursor.execute('''INSERT INTO gmail_response_events (message_key, message_id, action, outcome)
+                                  VALUES (%s, %s, 'import', 'tracked')''',
+                               (result['gmail_key'], result['gmail_message_id']))
     return investigation_id
 
 
@@ -67,6 +71,10 @@ def get_investigation(investigation_id):
         cursor.execute('''SELECT category, reason, weight FROM findings
                           WHERE investigation_id = %s ORDER BY id''', (investigation_id,))
         record['findings'] = cursor.fetchall()
+        cursor.execute('''SELECT e.action, e.outcome, e.created_at FROM gmail_response_events e
+                          JOIN gmail_imports g ON g.message_key = e.message_key
+                          WHERE g.investigation_id = %s ORDER BY e.id DESC LIMIT 50''', (investigation_id,))
+        record['response_history'] = cursor.fetchall()
         return record
 
 

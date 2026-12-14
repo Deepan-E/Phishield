@@ -289,3 +289,19 @@ footer { padding: 18px 28px; text-align: center; font-size: 12px; color: var(--m
 .recommendation-list li { position: relative; padding: 8px 0 8px 19px; font-size: 13px; border-bottom: 1px solid var(--border); }
 .recommendation-list li:last-child { border-bottom: 0; }
 .recommendation-list li::before { content: ''; position: absolute; width: 7px; height: 7px; background: var(--medium); border-radius: 50%; left: 0; top: 16px; }
+
+/* V3.2 mailbox security overview */
+.mailbox-security { margin: 0 0 16px; }
+.mailbox-summary-heading { gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.mailbox-summary-heading h2 { margin: 0; }
+.mailbox-summary-heading .hint { margin: 4px 0 0; overflow-wrap: anywhere; }
+.mailbox-period { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mailbox-period label { margin: 0; color: var(--muted); font-size: 12px; }
+.mailbox-period select { width: auto; margin: 0; }
+.mailbox-period .secondary-button { white-space: nowrap; }
+.response-activity .heading-row { margin: 12px 0; }
+.response-activity progress { display: block; }
+.response-activity .hint:last-child { margin-bottom: 0; }
+.mailbox-diagnostics summary { cursor: pointer; font-weight: 650; }
+.mailbox-diagnostics .metric-grid { margin-bottom: 0; }
+.response-status-heading { flex-wrap: wrap; gap: 10px; margin: 12px 0; }

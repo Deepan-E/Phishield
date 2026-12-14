@@ -87,8 +87,35 @@
             <ul class="recommendation-list">
                 {% for action in recommendations %}<li>{{ action }}</li>{% endfor %}
             </ul>
-            <p class="hint">Advisory only. PHISHIELD does not block or delete mail.</p>
+            <p class="hint">Recommendations are advisory. PHISHIELD never deletes Gmail messages.</p>
         </section>
+        {% if response_history %}
+        {% set latest = response_history[0] %}
+        <section class="panel response-panel">
+            <h2>Gmail threat response</h2>
+            <div class="heading-row response-status-heading">
+                <span class="risk {{ response_status.tone if response_status else 'medium' }}">{{ response_status.state if response_status else 'Status unavailable' }}</span>
+                <a class="secondary-button" href="{{ url_for('investigation_detail', investigation_id=record.id) }}">Refresh status</a>
+            </div>
+            <p class="hint">{{ response_status.message if response_status else 'Refresh to check Gmail.' }}</p>
+            <p class="hint">Last recorded action: {{ latest.action|capitalize }} &middot; {{ latest.outcome|capitalize }}. History is separate from live mailbox status.</p>
+            {% if response_status and response_status.action %}
+            {% if not response_paused %}<p class="hint">Pause monitoring before changing Gmail labels, then refresh status.</p>{% endif %}
+            <form method="post" action="{{ url_for('investigation_response', investigation_id=record.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="notification-row"><span>I confirm the requested Gmail label change.</span><input type="checkbox" name="confirm" value="yes" required{% if not response_paused %} disabled{% endif %}></label>
+                <div class="settings-actions">
+                    <button class="secondary-button" name="action" value="{{ response_status.action }}" type="submit"{% if not response_paused %} disabled{% endif %}>{{ 'Restore to Inbox' if response_status.action == 'restore' else 'Move to Archive' }}</button>
+                </div>
+            </form>
+            {% endif %}
+            <details class="all-findings"><summary>Response history (latest 50)</summary>
+                {% for event in response_history %}
+                <p class="hint">{{ event.created_at }} &middot; {{ event.action|capitalize }} &middot; {{ event.outcome|capitalize }}</p>
+                {% endfor %}
+            </details>
+        </section>
+        {% endif %}
         <section class="panel review-panel">
             <h2>Incident review</h2>
             <p class="hint">Created: {{ record.created_at }}</p>

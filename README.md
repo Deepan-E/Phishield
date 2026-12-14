@@ -1,6 +1,6 @@
 # PHISHIELD
 
-**v3.1 — Email Threat Intelligence & Security Assurance Platform**
+**v3.2 — Email Threat Intelligence & Security Assurance Platform**
 
 This branch retains the v3 feature set with the refreshed visual styling, and adds local threat alerts and security recommendations. No investigator-feedback, historical threat-hunting, configurable rules or additional mailbox providers are required. Only migrations 002 and 003 are needed for the v3 application. Existing later-version tables may remain unused; do not drop them.
 
@@ -18,7 +18,7 @@ PHISHIELD is a local, offline-first email investigation platform that identifies
 - View database-driven analytics and export individual PDF reports.
 
 - Correlate suspicious investigations using matching origin domains and link hostnames, with distinct SHA-256 message fingerprints.
-- Connect Gmail with read-only OAuth 2.0; scan manually or monitor automatically every 60 seconds after each completed scan.
+- Connect Gmail with OAuth 2.0 (gmail.modify for optional archiving); scan manually or monitor automatically every 60 seconds after each completed scan.
 - Use incremental Gmail history checkpoints and account-scoped message keys to avoid duplicate imports.
 
 - Compare up to 50 current inbox messages from the last seven days with saved Gmail import records; retry up to 10 unaccounted messages per request.
@@ -80,7 +80,7 @@ Prerequisites: Python, Git, MySQL Server 8.0+ (Community Edition) and a local ad
    python -c "import secrets; print(secrets.token_hex(16))"
    ```
 
-4. Open an administrative MySQL connection using your original MySQL password. Execute `schema.sql`, then `migrations/002_campaign_correlation.sql` and `migrations/003_gmail_imports.sql` in that order to create all five tables. For an existing v1 database, apply only missing migrations; do not recreate or delete existing data. Then execute the following statements, replacing BOTH occurrences of `YOUR_NEW_APP_PASSWORD` with the generated password from step 3. Use a fresh local installation/account; if these accounts already exist, reuse or deliberately update their credentials rather than recreating them.
+4. Open an administrative MySQL connection using your original MySQL password. Execute `schema.sql`, then `migrations/002_campaign_correlation.sql`, `migrations/003_gmail_imports.sql` and `migrations/004_gmail_response.sql` in that order to create all six tables. For an existing v1 database, apply only missing migrations; do not recreate or delete existing data. Then execute the following statements, replacing BOTH occurrences of `YOUR_NEW_APP_PASSWORD` with the generated password from step 3. Use a fresh local installation/account; if these accounts already exist, reuse or deliberately update their credentials rather than recreating them.
 
    ```sql
    CREATE USER 'phishield_app'@'localhost' IDENTIFIED BY 'YOUR_NEW_APP_PASSWORD';
@@ -118,7 +118,7 @@ Prerequisites: Python, Git, MySQL Server 8.0+ (Community Edition) and a local ad
 
 ## Optional Gmail setup
 
-Enable the Gmail API in your own Google Cloud project, configure the OAuth audience (add your test Gmail account if in Testing mode), and create a **Desktop app** OAuth client. Store the downloaded JSON as `%LOCALAPPDATA%/PHISHIELD/gmail_client.json` outside the repository. Start Flask and use **Mailbox monitoring → Connect Gmail**, then authorize only `gmail.readonly`. Start monitoring or scan manually. No Gmail password is collected by PHISHIELD. See [mailbox monitoring](docs/mailbox_monitoring.md) and [campaign correlation](docs/campaign_correlation.md).
+Enable the Gmail API in your own Google Cloud project, configure the OAuth audience (add your test Gmail account if in Testing mode), and create a **Desktop app** OAuth client. Store the downloaded JSON as `%LOCALAPPDATA%/PHISHIELD/gmail_client.json` outside the repository. Start Flask and use **Mailbox monitoring → Connect Gmail**, then authorize `gmail.modify`. Start monitoring or scan manually. No Gmail password is collected by PHISHIELD. See [mailbox monitoring](docs/mailbox_monitoring.md) and [campaign correlation](docs/campaign_correlation.md).
 
 ## Risk scoring
 
@@ -179,3 +179,7 @@ PHISHIELD/
 ### V3.1 — Threat prevention and response
 
 Adds local Windows desktop notifications and evidence-driven security recommendations. Configure alert preferences in **Settings**. See [V3.1 prevention guide](docs/prevention_v3_1.md). No database migration or Gmail permission change required.
+
+### V3.2 — Automated threat response
+
+Opt-in automatic archiving of new high-risk Gmail imports, recorded response history, explicit restoration and clickable native investigation alerts. Run migration 004 and reconnect Gmail. See [V3.2 response guide](docs/response_v3_2.md). Archive is not deletion or quarantine. The investigation page checks current Gmail labels to switch between Move to Archive and Restore to Inbox. Mailbox monitoring shows persistent account-verifiable V3.2 security and response metrics, with date filters and expandable diagnostics.

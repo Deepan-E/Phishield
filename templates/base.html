@@ -12,7 +12,7 @@
     ('Workspace', [
         ('Dashboard', 'dashboard', ('dashboard',)),
         ('Email analysis', 'home', ('home', 'analyze')),
-        ('Investigation history', 'history', ('history', 'investigation_detail', 'review_investigation'))
+        ('Investigation history', 'history', ('history', 'investigation_detail', 'review_investigation', 'investigation_response'))
     ]),
     ('Intelligence', [
         ('Threat campaigns', 'campaigns', ('campaigns', 'campaign_members', 'campaign_graph')),
@@ -55,7 +55,7 @@
             <a class="topbar-link" href="{{ url_for('home') }}">+ New investigation</a>
         </header>
         <main class="container" id="main-content">
-            {% for message in get_flashed_messages() %}<div class="success" role="status">{{ message }}</div>{% endfor %}
+            {% for category, message in get_flashed_messages(with_categories=true) %}<div class="{{ 'error' if category == 'error' else 'success' }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>{% endfor %}
             {% block content %}{% endblock %}
         </main>
         <footer>PHISHIELD &middot; Local email security</footer>

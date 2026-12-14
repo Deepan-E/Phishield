@@ -8,6 +8,7 @@
 </form>
 {% endmacro %}
 {% set problem = error or monitor.error %}
+{% set overview = overview|default(none) %}
 {% if problem %}
     {% set state, tone = 'Needs attention', 'high' %}
 {% elif monitor.active %}
@@ -21,7 +22,7 @@
 {% endif %}
 <section class="intro">
     <h1>Mailbox monitoring</h1>
-    <p>Scan your Gmail inbox for phishing with read-only access.</p>
+    <p>Scan your Gmail inbox for phishing. Optional archiving uses Gmail modify permission. Reconnect after upgrading from V3.1.</p>
 </section>
 {% if problem %}<div class="error" role="alert">{{ problem }}</div>{% endif %}
 <div class="mailbox-overview">
@@ -77,12 +78,41 @@
         <p class="hint">Mailbox scans skip messages over 2 MiB and use local checks only.</p>
     </section>
 </div>
+<section class="mailbox-security" aria-label="Mailbox security overview">
+    <div class="heading-row mailbox-summary-heading">
+        <div><h2>Mailbox security overview</h2><p class="hint">{{ monitor.account if connected and monitor.account else 'Verify your connected Gmail account to view its history.' }}</p></div>
+        <form method="get" action="{{ url_for('mailbox') }}" class="mailbox-period">
+            <label for="period">Period</label>
+            <select id="period" name="period">{% for key, label in (periods or {'all': 'All time'}).items() %}<option value="{{ key }}"{% if key == period %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            <button class="secondary-button" type="submit">Apply</button>
+        </form>
+    </div>
+    {% if overview_error %}<p class="hint" role="status">{{ overview_error }}</p>{% endif %}
+    <div class="metric-grid mailbox-metrics">
+        <div class="metric"><span>Emails analyzed</span><strong>{{ overview.analyzed if overview is not none else '—' }}</strong><small>Tracked Gmail investigations</small></div>
+        <div class="metric"><span>High-risk emails</span><strong class="high">{{ overview.high if overview is not none else '—' }}</strong><small>Flagged for review</small></div>
+        <div class="metric"><span>Threats archived</span><strong class="low">{{ overview.archived if overview is not none else '—' }}</strong><small>Distinct emails archived successfully</small></div>
+        <div class="metric"><span>Emails restored</span><strong class="medium">{{ overview.restored if overview is not none else '—' }}</strong><small>Distinct emails restored successfully</small></div>
+    </div>
+    <section class="panel response-activity">
+        <h2>Threat response activity</h2>
+        <div class="heading-row"><span>Archive success rate</span><strong class="low">{{ (overview.archive_rate|string + '%') if overview is not none and overview.archive_rate is not none else '—' }}</strong></div>
+        {% if overview is not none and overview.archive_rate is not none %}<progress class="low" max="100" value="{{ overview.archive_rate }}" aria-label="Archive success rate"></progress>{% endif %}
+        <div class="heading-row"><span>Archive failures</span><strong class="high">{{ overview.archive_failed if overview is not none else '—' }}</strong></div>
+        <p class="hint">Rate uses recorded successful and failed archive attempts only. Pending and skipped attempts are excluded. Archive/restore totals are historical, not current Gmail labels.</p>
+        <p class="hint">Account-verifiable imports from V3.2 onward. Date filter uses import date for analyzed/high-risk and action date for archive/restore. Earlier imports lack message references; Gmail changes made outside PHISHIELD are not counted.</p>
+    </section>
+</section>
+<details class="panel mailbox-diagnostics" id="monitoring-diagnostics">
+    <summary>Monitoring diagnostics</summary>
+    <p class="hint">Session and last-scan counters for troubleshooting.</p>
 <div class="metric-grid mailbox-metrics">
     <div class="metric"><span>Imported this session</span><strong class="low">{{ monitor.total_imported }}</strong><small>Distinct messages</small></div>
     <div class="metric"><span>High risk this session</span><strong class="{{ 'high' if monitor.total_high else '' }}">{{ monitor.total_high }}</strong><small>Flagged for review</small></div>
     <div class="metric"><span>Skipped in last scan</span><strong class="{{ 'medium' if monitor.stats and monitor.stats.skipped else '' }}">{{ monitor.stats.skipped if monitor.stats else '—' }}</strong><small>Unavailable or unsupported</small></div>
     <div class="metric"><span>Duplicates in last scan</span><strong>{{ monitor.stats.duplicates if monitor.stats else '—' }}</strong><small>Already imported</small></div>
 </div>
+</details>
 <section class="panel mailbox-activity">
     <div class="heading-row mailbox-card-heading">
         <div><h2>Monitoring activity</h2><p class="hint">Last successful scan · {{ monitor.last_scan or 'No scans this session' }}</p></div>

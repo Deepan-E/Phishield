@@ -1,4 +1,4 @@
-"""Local read-only Gmail integration; never shares mailbox data with VirusTotal."""
+"""Local Gmail integration with opt-in reversible archiving; no VirusTotal uploads."""
 import base64
 import hashlib
 import os
@@ -8,9 +8,10 @@ from threading import Lock
 from db import fetch_all
 from services.risk_engine import analyze_email
 from services import notification_service as notifications
+from services import response_service as responses
 from services.investigation_service import save_investigation
 
-SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']
+SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
 PRIVATE_DIR = Path(os.environ.get('LOCALAPPDATA') or (Path.home() / '.local' / 'share')) / 'PHISHIELD'
 CLIENT_FILE = PRIVATE_DIR / 'gmail_client.json'
 TOKEN_FILE = PRIVATE_DIR / 'gmail_token.json'
@@ -55,7 +56,7 @@ def authorize():
         creds = flow.run_local_server(host='127.0.0.1', port=0, open_browser=True,
                                       timeout_seconds=180, prompt='consent select_account')
         if set(creds.granted_scopes or creds.scopes or []) != set(SCOPES) or not creds.refresh_token:
-            raise MailboxError('Read-only authorization with a refresh token is required.')
+            raise MailboxError('Gmail modify authorization with a refresh token is required.')
         save_token(creds)
 
 
@@ -73,6 +74,30 @@ def gmail_get(session, path, **params):
         return response.json()
 
 
+def _checked_labels(data, mid):
+    labels = data.get('labelIds')
+    if data.get('id') != mid or not isinstance(labels, list) or any(not isinstance(label, str) for label in labels):
+        raise MailboxError('Gmail did not return verifiable message labels.')
+    return labels
+
+
+def message_labels(session, mid):
+    if not responses.valid_message_id(mid):
+        raise MailboxError('Invalid Gmail message identifier.')
+    return _checked_labels(gmail_get(session, '/messages/' + mid, format='minimal', fields='id,labelIds'), mid)
+
+
+def modify_inbox_label(session, mid, restore=False):
+    if not responses.valid_message_id(mid):
+        raise MailboxError('Invalid Gmail message identifier.')
+    payload = {'addLabelIds' if restore else 'removeLabelIds': ['INBOX']}
+    with session.post(BASE_URL + '/messages/' + mid + '/modify', json=payload,
+                      params={'fields': 'id,labelIds'}, timeout=15, allow_redirects=False) as response:
+        if response.status_code != 200:
+            raise MailboxError('Gmail label change failed. Review permissions and network.')
+        return _checked_labels(response.json(), mid)
+
+
 def message_key(account, message_id):
     return hashlib.sha256((account.lower() + '\0' + message_id).encode()).hexdigest()
 
@@ -86,7 +111,7 @@ def process_messages(session, account, messages, inbox_only=False):
     seen = set()
     for message in messages:
         mid = message.get('id', '')
-        if not mid or not mid.isascii() or not mid.isalnum():
+        if not responses.valid_message_id(mid):
             stats['skipped'] += 1
             continue
         if mid in seen:
@@ -118,7 +143,9 @@ def process_messages(session, account, messages, inbox_only=False):
             stats['skipped'] += 1
             continue
         result['gmail_key'] = key
+        result['gmail_message_id'] = mid
         investigation_id = save_investigation(result)
+        result['archive_outcome'] = responses.auto_archive(session, account, key, mid, result)
         notifications.notify_investigation(result, investigation_id, 'gmail')
         stats['imported'] += 1
         stats['high'] += int(result['risk_level'] == 'High')
@@ -190,7 +217,7 @@ def with_gmail(operation):
         try:
             creds = Credentials.from_authorized_user_file(str(TOKEN_FILE))
             if set(creds.scopes or []) != set(SCOPES):
-                raise MailboxError('Reconnect using the read-only Gmail permission.')
+                raise MailboxError('Reconnect Gmail to grant the new gmail.modify permission.')
             with AuthorizedSession(creds, refresh_timeout=15) as session:
                 try:
                     return operation(session)

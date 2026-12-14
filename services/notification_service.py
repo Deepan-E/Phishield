@@ -15,6 +15,7 @@ DEFAULTS = {
     'manual_alerts': True,
     'medium_alerts': False,
     'sound_alerts': True,
+    'auto_archive': False,
 }
 SETTING_FIELDS = (
     ('desktop_enabled', 'Enable desktop notifications', 'Master switch for analysis alerts.'),
@@ -49,7 +50,11 @@ def validate_settings(values):
 def load_settings():
     with LOCK:
         try:
-            return validate_settings(json.loads(SETTINGS_FILE.read_text(encoding='utf-8')))
+            values = json.loads(SETTINGS_FILE.read_text(encoding='utf-8'))
+            # Upgrade V3.1 preferences without enabling mailbox modifications.
+            if isinstance(values, dict) and set(values) == set(DEFAULTS) - {'auto_archive'}:
+                values['auto_archive'] = False
+            return validate_settings(values)
         except FileNotFoundError:
             return dict(DEFAULTS)
         except (OSError, ValueError, UnicodeError) as exc:
@@ -84,7 +89,7 @@ def eligible(settings, source, level):
             and (level == 'High' or (level == 'Medium' and settings['medium_alerts'])))
 
 
-def _show_toast(title, body, sound):
+def _show_toast(title, body, sound, launch_url=None):
     if not IS_WINDOWS:
         raise NotificationError('Desktop notifications require Windows 10 or 11.')
     try:
@@ -95,6 +100,8 @@ def _show_toast(title, body, sound):
     try:
         toast = Toast()
         toast.text_fields = [title, body]
+        if launch_url:
+            toast.launch_action = launch_url
         toast.audio = ToastAudio(silent=not sound)
         # A missing or invalid logo should not prevent an alert.
         try:
@@ -112,7 +119,7 @@ def send_test():
     with LOCK:
         settings = load_settings()
         _show_toast('PHISHIELD test notification', 'Desktop alert test. No email was analyzed.',
-                    settings['sound_alerts'])
+                    settings['sound_alerts'], 'http://127.0.0.1:5000/settings')
 
 
 def notify_investigation(result, investigation_id, source):
@@ -140,9 +147,12 @@ def notify_investigation(result, investigation_id, source):
                 return False
             # Never copy raw email text, subjects, sender addresses or links to the lock screen.
             origin = 'Gmail' if source == 'gmail' else 'Manual analysis'
+            response_note = {'succeeded': ' Archived from Inbox.', 'failed': ' Archive not confirmed.',
+                             'skipped': ' Archive skipped.'}.get(result.get('archive_outcome'), '') if source == 'gmail' else ''
             _show_toast(f'PHISHIELD: {level.lower()}-risk email detected',
-                        f'{origin} | Risk {score}/100 | Investigation #{investigation_id}. '
-                        'Avoid interacting with the email until reviewed.', settings['sound_alerts'])
+                        f'{origin} | Risk {score}/100 | Investigation #{investigation_id}.'
+                        + response_note + ' Click to review safely.', settings['sound_alerts'],
+                        f'http://127.0.0.1:5000/investigations/{investigation_id}')
             RECENT[key] = now
             while len(RECENT) > MAX_RECENT:
                 RECENT.popitem(last=False)

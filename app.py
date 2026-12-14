@@ -5,6 +5,7 @@ from mysql.connector import Error
 from config import SECRET_KEY
 from services import gmail_service, monitor_service as monitor
 from services import notification_service as notifications
+from services import mailbox_overview as mailbox_stats
 from services.recommendation_service import recommendations
 from services.risk_engine import analyze_email
 from services.correlation_indicators import normalize_domain
@@ -25,7 +26,8 @@ app.config.update(
     SECRET_KEY=SECRET_KEY,
     MAX_CONTENT_LENGTH=3 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE='Lax'
+    SESSION_COOKIE_SAMESITE='Lax',
+    TRUSTED_HOSTS=['127.0.0.1', 'localhost']
 )
 csrf = CSRFProtect(app)
 MAX_TEXT_LENGTH = 16000
@@ -96,8 +98,21 @@ def analyze():
 
 
 def mailbox_page(error=None, status=200):
-    return render_template('mailbox.html', connected=gmail_service.connected(),
-                           monitor=monitor.snapshot(), error=error), status
+    state = monitor.snapshot()
+    connected = gmail_service.connected()
+    period = request.args.get('period', 'all')
+    if period not in mailbox_stats.PERIODS:
+        period = 'all'
+    overview, overview_error = None, None
+    try:
+        if connected and state.get('account'):
+            overview = mailbox_stats.overview(state['account'], period)
+    except Error:
+        app.logger.warning('Mailbox overview database query failed')
+        overview_error = 'Historical statistics unavailable. Check the database and refresh.'
+    return render_template('mailbox.html', connected=connected, monitor=state, error=error,
+                           overview=overview, overview_error=overview_error,
+                           period=period, periods=mailbox_stats.PERIODS), status
 
 
 @app.route('/settings', methods=['GET', 'POST'])
@@ -112,7 +127,7 @@ def settings():
                 if any(request.form.getlist(key) not in ([], ['yes']) for key in values):
                     return error_response('Invalid notification preferences', 400)
                 notifications.save_settings(values)
-                flash('Notification preferences saved.')
+                flash('Notification and response preferences saved.')
             elif action == 'test':
                 notifications.send_test()
                 flash('Test notification submitted to Windows. Check the notification center.')
@@ -301,8 +316,39 @@ def investigation_detail(investigation_id):
         return database_error()
     if record is None:
         return error_response('Investigation not found', 404)
+    history = record.get('response_history', [])
+    live = None
+    if history:
+        try:
+            live = monitor.message_status(investigation_id)
+        except gmail_service.MailboxError as exc:
+            live = dict(state='Status unavailable', tone='medium', action=None, message=str(exc))
+        except Error:
+            live = dict(state='Status unavailable', tone='medium', action=None,
+                        message='Unable to retrieve the Gmail response record. Refresh and retry.')
+    state = monitor.snapshot()
     return render_template('detail.html', record=record, statuses=STATUSES,
-                           recommendations=recommendations(record))
+                           recommendations=recommendations(record), response_history=history,
+                           response_status=live, response_paused=not (state['active'] or state['busy']))
+
+
+@app.route('/investigations/<int:investigation_id>/response', methods=['POST'])
+def investigation_response(investigation_id):
+    action = request.form.get('action')
+    if action not in ('archive', 'restore') or request.form.get('confirm') != 'yes':
+        return error_response('Confirm the requested Gmail response first.', 400)
+    try:
+        outcome = monitor.message_response(investigation_id, action)
+    except gmail_service.MailboxError as exc:
+        flash(str(exc), 'error')
+    except Error:
+        return database_error()
+    else:
+        flash({'succeeded': 'Gmail confirmed the requested Inbox label change.',
+               'skipped': 'No label change made: message was not eligible.',
+               'failed': 'Gmail response was not confirmed. Review the message and retry if appropriate.'}[outcome],
+              'message' if outcome == 'succeeded' else 'error')
+    return redirect(url_for('investigation_detail', investigation_id=investigation_id), code=303)
 
 
 @app.route('/investigations/<int:investigation_id>/review', methods=['POST'])

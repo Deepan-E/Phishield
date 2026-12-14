@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Settings | PHISHIELD{% endblock %}
 {% block content %}
-<section class="intro"><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p>Choose when PHISHIELD sends Windows desktop alerts.</p></section>
+<section class="intro"><p class="eyebrow">PREFERENCES</p><h1>Settings</h1><p>Choose when PHISHIELD sends Windows alerts and responds to Gmail threats.</p></section>
 {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
 <section class="panel notification-panel">
     <div class="heading-row"><h2>Notification settings</h2><span class="hint">Local to this computer</span></div>
@@ -14,6 +14,12 @@
             <input type="checkbox" role="switch" id="{{ key }}" name="{{ key }}" value="yes" {% if values[key] %}checked{% endif %}>
         </label>
         {% endfor %}
+        <h2>Automatic threat response</h2>
+        <label class="notification-row" for="auto_archive">
+            <span><strong>Automatically archive high-risk Gmail emails</strong><small>Opt in to move newly imported messages scoring 70 or higher out of Inbox. Applies to the connected Gmail account, including initial/manual scans and assurance recovery. False positives are possible.</small></span>
+            <input type="checkbox" role="switch" id="auto_archive" name="auto_archive" value="yes" {% if values.auto_archive %}checked{% endif %}>
+        </label>
+        <p class="hint">Archive is reversible, not deletion or quarantine. Reconnect Gmail to grant modify permission. Previously imported messages are not automatically moved. Pause monitoring before restoring.</p>
         <div class="settings-actions"><button class="primary" type="submit">Save preferences</button></div>
     </form>
 </section>
@@ -25,6 +31,6 @@
         <input type="hidden" name="action" value="test">
         <button class="secondary-button" type="submit">Send test notification</button>
     </form>
-    <p class="hint">Alerts omit email content for privacy. The application must remain running; Windows Do not disturb or notification settings may suppress banners or sound.</p>
+    <p class="hint">Click a test alert to return here. Click an investigation alert to open its saved PHISHIELD details. Alerts omit email content for privacy. The application must remain running; Windows Do not disturb or notification settings may suppress banners or sound.</p>
 </section>
 {% endblock %}

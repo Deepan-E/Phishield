@@ -49,7 +49,15 @@ def manual_scan(reset=False):
 def _worker():
     try:
         while not STOP.is_set():
-            _claim()
+            # A live status read may briefly reserve the mailbox between scans.
+            # Defer this scan rather than terminating the worker on contention.
+            with GUARD:
+                claimed = not STATE['busy']
+                if claimed:
+                    STATE.update(busy=True, error=None)
+            if not claimed:
+                STOP.wait(0.25)
+                continue
             try:
                 record(gmail.scan_inbox())
             except gmail.MailboxError as exc:
@@ -129,3 +137,26 @@ def assurance_check(recover=False):
         return run_check(recover=recover)
     finally:
         _finish()
+
+
+def message_response(investigation_id, action):
+    from services.response_service import respond
+    _claim(require_paused=True)
+    try:
+        return respond(investigation_id, action)
+    finally:
+        _finish()
+
+
+def message_status(investigation_id):
+    """Read live labels between scans, without clearing monitoring errors."""
+    from services.response_service import current_status
+    with GUARD:
+        if STATE['busy']:
+            raise gmail.MailboxError('A mailbox operation is in progress. Wait for it to finish, then refresh status.')
+        STATE['busy'] = True
+    try:
+        return current_status(investigation_id)
+    finally:
+        with GUARD:
+            STATE['busy'] = False
