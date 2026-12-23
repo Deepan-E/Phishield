@@ -2,7 +2,7 @@
 
 ## Upgrade
 1. Stop Flask. Preserve/commit your V3.1 branch. Extract the V3.2 update over it.
-2. As the MySQL administrator, run `migrations/004_gmail_response.sql` after the existing migrations. It adds one table, does not delete existing data, and can be rerun. The app account's existing database-wide DML grants cover it. No new Python dependencies.
+Use schema.sql for a fresh installation. Existing installations can run python check_database.py to check required tables.
 3. Run `python -m pytest -q`, then `python app.py`.
 4. In Google Cloud's OAuth consent configuration, add `https://www.googleapis.com/auth/gmail.modify` and use the same authorized test user. In Mailbox monitoring, pause, choose Reconnect / switch Gmail, and grant the new permission. Old read-only tokens cannot be used. Existing account-specific history checkpoints are preserved. If Google declines authorization, leave archiving off and check the OAuth configuration.
 5. Settings: automatic archive is OFF by default (including upgraded V3.1 preferences). Enable it only if you accept that rule-based false positives may be archived. Test using a separate test mailbox first. The preference applies to whichever account is connected. Turn it off before switching to an account where you do not want automated actions.

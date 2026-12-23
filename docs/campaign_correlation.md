@@ -1,6 +1,6 @@
 # Campaign correlation (PHISHIELD v2 development)
 
-Run `migrations/002_campaign_correlation.sql` as the MySQL administrator before starting this version. It adds two tables without changing or deleting the existing investigations and findings. The application user needs its existing SELECT/INSERT/UPDATE/DELETE privileges on `phishield.*`.
+Use schema.sql for a fresh installation. Existing installations can run python check_database.py to check required tables.
 
 ## Rule
 

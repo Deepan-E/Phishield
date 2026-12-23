@@ -30,6 +30,9 @@ def save_investigation(result):
                     (investigation_id, indicator_type, indicator_value)
                     VALUES (%s, %s, %s)
                 ''', [(investigation_id, kind, value) for kind, value in profile['indicators']])
+        if result.get('mailbox_ref'):
+            cursor.execute('INSERT INTO mailbox_imports (mailbox_id,message_key,gmail_key,investigation_id) VALUES (%s,%s,%s,%s)',
+                           (*result['mailbox_ref'], result.get('gmail_key'), investigation_id))
         if result.get('gmail_key'):
             cursor.execute('INSERT INTO gmail_imports (message_key, investigation_id) VALUES (%s, %s)',
                            (result['gmail_key'], investigation_id))

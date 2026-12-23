@@ -2,7 +2,7 @@
 
 **v3.2 — Email Threat Intelligence & Security Assurance Platform**
 
-This branch retains the v3 feature set with the refreshed visual styling, and adds local threat alerts and security recommendations. No investigator-feedback, historical threat-hunting, configurable rules or additional mailbox providers are required. Only migrations 002 and 003 are needed for the v3 application. Existing later-version tables may remain unused; do not drop them.
+Existing installations keep their database, app account and .env. Run `python check_database.py` for a read-only compatibility check. Extra tables are allowed. See [multi-account monitoring](docs/multi_account.md) for the separate Windows CLI.
 
 PHISHIELD is a local, offline-first email investigation platform that identifies suspicious email characteristics using explainable rules. An optional VirusTotal domain reputation lookup enriches manual investigations. Authorized Gmail inbox monitoring analyzes new messages locally and surfaces high-risk alerts. It is an educational cybersecurity project, not a production email gateway or a guarantee that an email is safe.
 
@@ -80,7 +80,7 @@ Prerequisites: Python, Git, MySQL Server 8.0+ (Community Edition) and a local ad
    python -c "import secrets; print(secrets.token_hex(16))"
    ```
 
-4. Open an administrative MySQL connection using your original MySQL password. Execute `schema.sql`, then `migrations/002_campaign_correlation.sql`, `migrations/003_gmail_imports.sql` and `migrations/004_gmail_response.sql` in that order to create all six tables. For an existing v1 database, apply only missing migrations; do not recreate or delete existing data. Then execute the following statements, replacing BOTH occurrences of `YOUR_NEW_APP_PASSWORD` with the generated password from step 3. Use a fresh local installation/account; if these accounts already exist, reuse or deliberately update their credentials rather than recreating them.
+4. For a new installation only, run schema.sql once as administrator. For a new application account, replace both YOUR_NEW_APP_PASSWORD placeholders below. Existing installations skip account creation and keep their .env.
 
    ```sql
    CREATE USER 'phishield_app'@'localhost' IDENTIFIED BY 'YOUR_NEW_APP_PASSWORD';
@@ -162,8 +162,8 @@ PHISHIELD/
   app.py                 # Flask routes
   config.py              # Local configuration
   db.py                  # Reusable SQL connection/transactions
-  schema.sql             # Base database schema
-  migrations/            # Campaign and Gmail schema extensions
+  schema.sql             # Consolidated database schema
+  check_database.py      # Read-only schema check
   gmail_setup.py         # Optional terminal OAuth setup
   analyzers/             # Sender, URL, content, headers, attachment and QR rules
   services/              # Analysis, storage, monitoring, assurance, graph, evaluation and reports
@@ -182,4 +182,4 @@ Adds local Windows desktop notifications and evidence-driven security recommenda
 
 ### V3.2 — Automated threat response
 
-Opt-in automatic archiving of new high-risk Gmail imports, recorded response history, explicit restoration and clickable native investigation alerts. Run migration 004 and reconnect Gmail. See [V3.2 response guide](docs/response_v3_2.md). Archive is not deletion or quarantine. The investigation page checks current Gmail labels to switch between Move to Archive and Restore to Inbox. Mailbox monitoring shows persistent account-verifiable V3.2 security and response metrics, with date filters and expandable diagnostics.
+Opt-in automatic archiving of new high-risk Gmail imports, recorded response history, explicit restoration and clickable native investigation alerts. Reconnect Gmail if its permissions changed. See [V3.2 response guide](docs/response_v3_2.md). Archive is not deletion or quarantine. The investigation page checks current Gmail labels to switch between Move to Archive and Restore to Inbox. Mailbox monitoring shows persistent account-verifiable V3.2 security and response metrics, with date filters and expandable diagnostics.

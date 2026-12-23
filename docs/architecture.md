@@ -16,7 +16,7 @@ erDiagram
     INVESTIGATIONS ||--o| GMAIL_IMPORTS : imports
 ```
 
-Base tables are defined in `schema.sql`; the two migration scripts add three tables. Every foreign key cascades on delete. `gmail_imports.message_key` is unique by primary key and `investigation_id` is also unique. The indicator table uses a composite primary key and a lookup index. Full types, keys and constraints appear in the standalone diagram. This describes the intended schema; verify live definitions if older tables were created differently.
+schema.sql defines the nine core and mailbox tables. Extra tables from previous builds remain untouched. The original diagrams predate multi-account monitoring.
 
 ## Rule weights and interpretation
 
